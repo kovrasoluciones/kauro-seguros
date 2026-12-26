@@ -14,6 +14,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
+ * Recurso REST que expone los endpoints públicos de autenticación bajo {@code /api/seguridad}.
+ *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
  */
@@ -25,6 +27,14 @@ public class RecursosSeguridad {
     @Inject
     GestorDLogin gestorDLogin;
 
+    /**
+     * Autentica a un usuario a partir de sus credenciales y devuelve un token JWT si son válidas.
+     *
+     * @param requestLogin credenciales de entrada validadas con Bean Validation
+     * @return respuesta HTTP {@code 200 OK} con {@link com.kovra.custom.seguridad.dtos.ResponseLogin},
+     *         {@code 400 Bad Request} ante errores de validación, {@code 401 Unauthorized} ante
+     *         credenciales inválidas o {@code 500 Internal Server Error} si no hay estrategia disponible
+     */
     @POST
     @Path("/login")
     @PermitAll

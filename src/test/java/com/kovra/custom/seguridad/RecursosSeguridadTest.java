@@ -23,6 +23,10 @@ import org.mockito.Mockito;
 import static org.mockito.Mockito.when;
 
 /**
+ * Pruebas de integración REST ({@code @QuarkusTest}) para el endpoint
+ * {@code POST /api/seguridad/login}, cubriendo autenticación exitosa,
+ * normalización de correo, rechazos {@code 401} genéricos y validaciones {@code 400}.
+ *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
  */

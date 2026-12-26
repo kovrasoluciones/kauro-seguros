@@ -16,6 +16,10 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
+ * Implementación básica de {@link IServicioDLogin} identificada con
+ * {@value com.kovra.custom.seguridad.KSeguridad.Servicios#LOGINBASIC}.
+ * Verifica la contraseña del usuario contra su último secreto almacenado usando BCrypt.
+ *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
  */
@@ -26,6 +30,15 @@ public class ServicioDLoginBasico extends AbstractServicioDLogin {
     @Inject
     RepositorioSecretoDUsuario repositorioSecretoDUsuario;
 
+    /**
+     * Valida la contraseña enviada comparándola mediante {@link BcryptUtil#matches(char[], String)}
+     * con el secreto actual del usuario y limpiando en memoria el arreglo de caracteres al finalizar.
+     *
+     * @param usuario entidad del usuario encontrado
+     * @param requestLogin solicitud con la contraseña a verificar
+     * @return respuesta HTTP {@code 200 OK} si la contraseña coincide, {@code 400 Bad Request}
+     *         si falta la contraseña o {@code 401 Unauthorized} genérico si no hay secreto o no coincide
+     */
     @Override
     protected Response validarPassword(Usuario usuario, RequestLogin requestLogin) {
         char[] caracteres = null;

@@ -16,6 +16,10 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
+ * Clase base abstracta para las estrategias de inicio de sesión. Centraliza la
+ * normalización y validación del correo electrónico, la búsqueda del usuario,
+ * la delegación de verificación de credenciales y la emisión del token JWT.
+ *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
  */
@@ -26,6 +30,15 @@ public abstract class AbstractServicioDLogin implements IServicioDLogin {
     @Inject
     RepositorioUsuario repositorioUsuario;
 
+    /**
+     * Orquesta el flujo común de login: valida y normaliza el correo electrónico,
+     * localiza el usuario, delega en {@link #validarPassword(Usuario, RequestLogin)}
+     * y emite el token JWT si la verificación resulta satisfactoria.
+     *
+     * @param requestLogin credenciales enviadas por el usuario
+     * @return respuesta HTTP {@code 200 OK} con {@link ResponseLogin}, {@code 400 Bad Request}
+     *         o {@code 401 Unauthorized} con {@link ResponseError}
+     */
     @Override
     public Response doLogin(RequestLogin requestLogin) {
         String emailDUsuario = requestLogin.emailDUsuario();
@@ -56,6 +69,13 @@ public abstract class AbstractServicioDLogin implements IServicioDLogin {
         return response;
     }
 
+    /**
+     * Verifica la credencial presentada para el usuario localizado.
+     *
+     * @param usuario entidad del usuario autenticable
+     * @param requestLogin solicitud original con las credenciales enviadas
+     * @return respuesta HTTP {@code 200 OK} si la credencial es válida, o respuesta de error en caso contrario
+     */
     protected abstract Response validarPassword(Usuario usuario, RequestLogin requestLogin);
 
     private String normalizarYValidarEmail(String email) {

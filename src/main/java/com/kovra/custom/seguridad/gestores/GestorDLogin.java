@@ -15,6 +15,10 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
+ * Gestor de autenticación encargado de resolver dinámicamente la estrategia
+ * {@link IServicioDLogin} configurada mediante {@code kauro.seguros.servicio.login}
+ * y delegar en ella el inicio de sesión.
+ *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
  */
@@ -30,6 +34,9 @@ public class GestorDLogin {
 
     private IServicioDLogin servicioDLogin;
 
+    /**
+     * Resuelve en CDI la implementación de {@link IServicioDLogin} asociada al código configurado.
+     */
     @PostConstruct
     public void init() {
         ServiciosDLogin.Literal literal = new ServiciosDLogin.Literal(this.codigoDServicioDLogin);
@@ -51,6 +58,13 @@ public class GestorDLogin {
         }
     }
 
+    /**
+     * Ejecuta el inicio de sesión delegando en la estrategia activa.
+     *
+     * @param requestLogin credenciales de inicio de sesión del usuario
+     * @return respuesta HTTP devuelta por el servicio de login o {@code 500 Internal Server Error}
+     *         si no existe una implementación válida resuelta
+     */
     public Response doLogin(RequestLogin requestLogin) {
         if (this.servicioDLogin != null) {
             return this.servicioDLogin.doLogin(requestLogin);

@@ -10,6 +10,8 @@ import jakarta.persistence.TypedQuery;
 import java.util.Optional;
 
 /**
+ * Repositorio Panache para el acceso a datos de la entidad {@link SecretoDUsuario}.
+ *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
  */
@@ -19,6 +21,13 @@ public class RepositorioSecretoDUsuario implements PanacheRepository<SecretoDUsu
     @Inject
     EntityManager entityManager;
 
+    /**
+     * Obtiene el secreto más reciente asociado al identificador de usuario indicado
+     * mediante la consulta nombrada {@value com.kovra.custom.seguridad.KSeguridad.SecretosDUsuario.Querys#SSECUS0000}.
+     *
+     * @param identificador identificador único del usuario
+     * @return {@link Optional} con el secreto actual o vacío si el usuario no tiene ninguno registrado
+     */
     public Optional<SecretoDUsuario> getSecretoActual(Long identificador) {
         TypedQuery<SecretoDUsuario> query = this.entityManager.createNamedQuery(KSeguridad.SecretosDUsuario.Querys.SSECUS0000, SecretoDUsuario.class);
         query.setParameter(KSeguridad.Usuarios.AtributosDEntidad.IDUSUARIOS, identificador);
