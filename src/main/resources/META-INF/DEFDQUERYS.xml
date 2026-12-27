@@ -1,7 +1,7 @@
 <entity-mappings xmlns="https://jakarta.ee/xml/ns/persistence/orm"
                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                 xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
-                 version="3.1">
+                 xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm/orm_4_0.xsd"
+                 version="4.0">
     <!-- ###################################################### SEGURIDAD ##################################################################################################### -->
     <!-- Usuarios -->
     <named-query name="SUSUAR0000">
@@ -11,4 +11,11 @@
     <named-query name="SSECUS0000">
         <query>SELECT s FROM SecretoDUsuario s WHERE s.usuario.id = :IDUSUARIOS ORDER BY s.numeroDSecreto DESC</query>
     </named-query>
+    <!-- Refresh tokens -->
+    <named-query name="SRETOK0000">
+        <query>SELECT r FROM RefreshToken r JOIN FETCH r.usuario WHERE r.tokenHash = :HASHDTOKEN</query>
+    </named-query>
+    <named-statement name="URETOK0000">
+        <statement>UPDATE RefreshToken r SET r.fechaDRevocacion = :FECHAREVOC WHERE r.identificadorDFamilia = :FAMILYUUID AND r.fechaDRevocacion IS NULL</statement>
+    </named-statement>
 </entity-mappings>

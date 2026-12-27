@@ -4,6 +4,13 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 
 ## Últimos cambios
 
+### 2026-12-26 — `7-featseguridad-implementar-access-token-jwt-corto-y-refresh-token-rotativo-de-30-horas-en-cookie-httponly` (access token JWT corto y refresh token rotativo en cookie HttpOnly — #7)
+
+- **Refresh token rotativo y endpoints `/refresh` y `/logout`:** añadidos `POST /api/seguridad/refresh` y `POST /api/seguridad/logout` (`@PermitAll`, `RecursosSeguridad`, `GestorDLogin`, `ServicioRefreshToken`, `ResponseRefresh`) junto con la emisión/limpieza de la cookie `HttpOnly` `kauro_refresh_token` (`Path=/api/seguridad`, `SameSite=Lax`, `Secure` configurable) en `/login`, `/refresh` y `/logout`.
+- **Dominio, persistencia y detección de reutilización:** creada la entidad `RefreshToken` (`TBREFTOKEN`, hash SHA-256 único de 64 caracteres en `HASHDTOKEN`, `FAMILYUUID` con índice `IXREFTOFAM`, `FECHACREAC`, `FECHAEXPIR`, `FECHAROTAC`, `FECHAREVOC`) y `RepositorioRefreshToken` con las named queries `SRETOK0000` (`JOIN FETCH r.usuario`) y `URETOK0000` (`jakarta.persistence.Statement`) para revocar toda la familia si se reutiliza un token ya rotado.
+- **Configuración y CORS:** centralizadas `emitirToken`, `crearRefreshCookie`, `limpiarRefreshCookie` y `respuestaNoAutorizada` en `AbstractServicioSeguridad`; añadidas las propiedades de TTL (`PT10M` / `PT30H`) y `cookiesecure` (`true` por defecto, `false` en `%dev`/`%test`), `.env.example` sincronizado y `%dev.quarkus.http.cors.access-control-allow-credentials=true`.
+- **Tests:** reorganizada y ampliada `RecursosSeguridadTest` (apoyada en `DatosPruebaSeguridad` y `DatosDPruebaGenerales`) cubriendo `/login`, `/refresh` y `/logout` (`19/19` tests en verde con `.\mvnw.cmd -o test`, `BUILD SUCCESS`).
+
 ### 2026-12-26 — `5-featseguridad-implementar-endpoint-de-inicio-de-sesión-con-jwt-y-postgresql` (endpoint de login con JWT y PostgreSQL — #5)
 
 - **Endpoint de login y JWT:** implementado `POST /api/seguridad/login` (`@PermitAll`, `RecursosSeguridad`, `GestorDLogin`, `AbstractServicioDLogin`, `ServicioDLoginBasico`) con emisión de token JWT de 10 minutos vía SmallRye JWT (`ResponseLogin`). El claim `groups` queda pendiente de la gestión de roles (`#8`).
@@ -67,9 +74,12 @@ Copia `.env.example` a `.env` en local (nunca subas `.env` ni claves reales a Gi
 | `JWT_ISSUER` | `mp.jwt.verify.issuer` / `smallrye.jwt.new-token.issuer` | Emisor del token JWT |
 | `JWT_PRIVATE_KEY_LOCATION` | `smallrye.jwt.sign.key.location` | Ubicación clave privada PKCS#8 |
 | `JWT_PUBLIC_KEY_LOCATION` | `mp.jwt.verify.publickey.location` | Ubicación clave pública X.509 |
+| `KAURO_SEGUROS_TTL_TOKEN_JWT` | `kauro.seguros.seguridad.ttltokenjwt` | Duración del access token JWT (`PT10M` por defecto) |
+| `KAURO_SEGUROS_TTL_TOKEN_OPACO` | `kauro.seguros.seguridad.ttltokenopaco` | Duración del refresh token opaco (`PT30H` por defecto) |
+| `KAURO_SEGUROS_COOKIE_SECURE` | `kauro.seguros.seguridad.cookiesecure` | Atributo `Secure` de la cookie (`true` por defecto; `false` en `%dev`/`%test`) |
 
 - **Esquema de BD:** `%dev.quarkus.hibernate-orm.schema-management.strategy=update` está restringido al perfil de desarrollo; named queries declaradas en `META-INF/DEFDQUERYS.xml`.
-- **CORS (solo en desarrollo):** `%dev.quarkus.http.cors.enabled=true` y `%dev.quarkus.http.cors.origins=http://localhost:5173` (métodos `GET,POST,PUT,PATCH,DELETE,OPTIONS`, cabeceras `accept,authorization,content-type,x-requested-with`).
+- **CORS (solo en desarrollo):** `%dev.quarkus.http.cors.enabled=true`, `%dev.quarkus.http.cors.origins=http://localhost:5173` y `%dev.quarkus.http.cors.access-control-allow-credentials=true` (métodos `GET,POST,PUT,PATCH,DELETE,OPTIONS`, cabeceras `accept,authorization,content-type,x-requested-with`).
 
 ### Generación local de claves RSA (PKCS#8) para JWT
 
@@ -88,11 +98,13 @@ Remove-Item privateKey.pem
 
 | Método | Ruta | Acceso | Petición | Respuestas |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/seguridad/login` | `@PermitAll` | `RequestLogin` (`emailDUsuario`, `passwordDUsuario`) | `200 OK` (`ResponseLogin`: `token`, `nombreDUsuario`, `apellido1DUsuario`, `apellido2DUsuario`), `400 Bad Request` (`violations`), `401 Unauthorized` (`ResponseError` genérico `SEGUR00000`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
+| `POST` | `/api/seguridad/login` | `@PermitAll` | `RequestLogin` (`emailDUsuario`, `passwordDUsuario`) | `200 OK` (`ResponseLogin`: `token`, `nombreDUsuario`, `apellido1DUsuario`, `apellido2DUsuario` + `Set-Cookie: kauro_refresh_token` `HttpOnly`, 30h), `400 Bad Request` (`violations`), `401 Unauthorized` (`ResponseError` genérico `SEGUR00000`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
+| `POST` | `/api/seguridad/refresh` | `@PermitAll` | Cookie `kauro_refresh_token` | `200 OK` (`ResponseRefresh`: `token` + nueva cookie `kauro_refresh_token` rotada), `401 Unauthorized` (`ResponseError` `SEGUR00004` + limpieza de cookie), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
+| `POST` | `/api/seguridad/logout` | `@PermitAll` | Cookie `kauro_refresh_token` (opcional) | `204 No Content` (revoca el token si existe y limpia la cookie `kauro_refresh_token`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
 
-- **Tablas principales:** `TBUSUARIOS` (`IDUSUARIOS`, `EMAILUSUAR` único, `NOMBRUSUAR`, `APEL1USUAR`, `APEL2USUAR`) y `TBSECUSUAR` (`PASSWUSUAR`, `NUMSCUSUAR`, FK obligatoria `IDUSUARIOS` con restricción única compuesta `UKSECUSUAR`).
-- **Named queries (`META-INF/DEFDQUERYS.xml`):** `SUSUAR0000` (búsqueda de usuario por email normalizado) y `SSECUS0000` (último secreto por usuario).
-- **Seguridad:** contraseñas verificadas con `BcryptUtil.matches`, respuestas `401` genéricas para evitar enumeración de usuarios y sin exponer entidades JPA ni hashes.
+- **Tablas principales:** `TBUSUARIOS` (`IDUSUARIOS`, `EMAILUSUAR` único, `NOMBRUSUAR`, `APEL1USUAR`, `APEL2USUAR`), `TBSECUSUAR` (`PASSWUSUAR`, `NUMSCUSUAR`, FK obligatoria `IDUSUARIOS` con restricción única compuesta `UKSECUSUAR`) y `TBREFTOKEN` (`HASHDTOKEN` único de 64 caracteres, `FAMILYUUID` indexado con `IXREFTOFAM`, `FECHACREAC`, `FECHAEXPIR`, `FECHAROTAC`, `FECHAREVOC`, FK obligatoria `IDUSUARIOS`).
+- **Named queries (`META-INF/DEFDQUERYS.xml`):** `SUSUAR0000` (búsqueda de usuario por email normalizado), `SSECUS0000` (último secreto por usuario), `SRETOK0000` (búsqueda de refresh token por hash SHA-256 con `JOIN FETCH r.usuario`) y `URETOK0000` (revocación de toda una familia de refresh tokens con `jakarta.persistence.Statement`).
+- **Seguridad:** contraseñas verificadas con `BcryptUtil.matches`, respuestas `401` genéricas para evitar enumeración de usuarios, refresh tokens opacos de 48 bytes (`SecureRandom` en Base64URL) almacenados únicamente como hash SHA-256 en BD, cookie `HttpOnly` + `SameSite=Lax` + `Path=/api/seguridad` (sin exponer `refreshToken` en el JSON), rotación en cada `/refresh` y revocación de familia ante reutilización.
 
 ## Estructura del proyecto
 
@@ -110,8 +122,10 @@ kauro-seguros/
 │   │   │   ├── seguridad/
 │   │   │   │   ├── dtos/
 │   │   │   │   │   ├── RequestLogin.java
-│   │   │   │   │   └── ResponseLogin.java
+│   │   │   │   │   ├── ResponseLogin.java
+│   │   │   │   │   └── ResponseRefresh.java
 │   │   │   │   ├── entidades/
+│   │   │   │   │   ├── RefreshToken.java
 │   │   │   │   │   ├── SecretoDUsuario.java
 │   │   │   │   │   └── Usuario.java
 │   │   │   │   ├── gestores/
@@ -121,12 +135,16 @@ kauro-seguros/
 │   │   │   │   ├── recursos/
 │   │   │   │   │   └── RecursosSeguridad.java
 │   │   │   │   ├── repositorios/
+│   │   │   │   │   ├── RepositorioRefreshToken.java
 │   │   │   │   │   ├── RepositorioSecretoDUsuario.java
 │   │   │   │   │   └── RepositorioUsuario.java
-│   │   │   │   ├── servicios/login/
-│   │   │   │   │   ├── AbstractServicioDLogin.java
-│   │   │   │   │   ├── IServicioDLogin.java
-│   │   │   │   │   └── ServicioDLoginBasico.java
+│   │   │   │   ├── servicios/
+│   │   │   │   │   ├── login/
+│   │   │   │   │   │   ├── AbstractServicioDLogin.java
+│   │   │   │   │   │   ├── IServicioDLogin.java
+│   │   │   │   │   │   └── ServicioDLoginBasico.java
+│   │   │   │   │   ├── AbstractServicioSeguridad.java
+│   │   │   │   │   └── ServicioRefreshToken.java
 │   │   │   │   └── KSeguridad.java
 │   │   │   └── sistema/
 │   │   │       ├── dtos/
@@ -137,8 +155,12 @@ kauro-seguros/
 │   │       │   └── DEFDQUERYS.xml
 │   │       └── application.properties
 │   └── test/
-│       └── java/com/kovra/custom/seguridad/
-│           └── RecursosSeguridadTest.java
+│       └── java/com/kovra/custom/
+│           ├── seguridad/
+│           │   ├── DatosPruebaSeguridad.java
+│           │   └── RecursosSeguridadTest.java
+│           └── sistema/
+│               └── DatosDPruebaGenerales.java
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
