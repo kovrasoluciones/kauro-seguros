@@ -1,14 +1,17 @@
 package com.kovra.custom.seguridad;
 
 import com.kovra.custom.seguridad.entidades.RefreshToken;
+import com.kovra.custom.seguridad.entidades.Rol;
 import com.kovra.custom.seguridad.entidades.SecretoDUsuario;
 import com.kovra.custom.seguridad.entidades.Usuario;
+import com.kovra.custom.sistema.KSistema;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
@@ -28,6 +31,10 @@ public class DatosPruebaSeguridad {
     public static final String APEL2DDEMO = "Apellido2";
     public static final String PASSWDDEMO = "usuario";
     public static final String PASSWERROR = "aaaaaa";
+    public static final String ROLGESTION = KSistema.RolesDSistema.ROLGESSEGU;
+    public static final String ROLADMIN00 = KSistema.RolesDSistema.ROLBYADMIN;
+    public static final String ROLCONSULT = "ROLCONSULT";
+    public static final String ROLNUEVO00 = "ROLNUEVO00";
 
     public static Usuario crearUsuarioDemo() {
         Usuario usuario = new Usuario();
@@ -77,6 +84,28 @@ public class DatosPruebaSeguridad {
         refreshToken.setFechaDExpiracion(Instant.now().plus(Duration.ofHours(30)));
         refreshToken.setFechaDRotacion(Instant.now());
         return refreshToken;
+    }
+
+    public static Rol crearRolDemo(Long id, String codigoDRol, String descripcionDRol) {
+        Rol rol = new Rol();
+        rol.id = id;
+        rol.setCodigoDRol(codigoDRol);
+        rol.setDescripcionDRol(descripcionDRol);
+        return rol;
+    }
+
+    public static Usuario crearUsuarioDemoConRoles(Rol... roles) {
+        Usuario usuario = crearUsuarioDemo();
+        for (Rol rol : roles) {
+            usuario.addRol(rol);
+        }
+        return usuario;
+    }
+
+    public static String decodificarPayloadJwt(String token) {
+        String[] partes = token.split("\\.");
+        byte[] payloadBytes = Base64.getUrlDecoder().decode(partes[1]);
+        return new String(payloadBytes, StandardCharsets.UTF_8);
     }
 
 }

@@ -1,6 +1,7 @@
 package com.kovra.custom.seguridad.servicios;
 
 import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.entidades.Rol;
 import com.kovra.custom.seguridad.entidades.Usuario;
 import com.kovra.custom.sistema.dtos.ResponseError;
 import io.smallrye.jwt.build.Jwt;
@@ -8,6 +9,9 @@ import io.smallrye.jwt.build.JwtClaimsBuilder;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
 import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
@@ -39,10 +43,25 @@ public abstract class AbstractServicioSeguridad {
         JwtClaimsBuilder jwtClaimsBuilder = Jwt.claims();
         jwtClaimsBuilder = jwtClaimsBuilder.subject(usuario.getEmailDUsuario());
         jwtClaimsBuilder = jwtClaimsBuilder.upn(usuario.getEmailDUsuario());
-        //TODO: Añadir roles cuando se desarrollen
-        //jwtClaimsBuilder = jwtClaimsBuilder.groups(""/*roles*/);
+        Set<String> rolesParseados = parsearRoles(usuario.getRoles());
+        if (!rolesParseados.isEmpty()) {
+            jwtClaimsBuilder = jwtClaimsBuilder.groups(rolesParseados);
+        }
         jwtClaimsBuilder = jwtClaimsBuilder.expiresIn(this.duracionTokenJWT);
         return jwtClaimsBuilder.sign();
+    }
+
+    private Set<String> parsearRoles(Set<Rol> roles) {
+        Set<String> rolesParseados = new LinkedHashSet<>();
+        if (roles == null || roles.isEmpty()) {
+            return rolesParseados;
+        }
+        for (Rol rol : roles) {
+            if (rol != null && rol.getCodigoDRol() != null && !rol.getCodigoDRol().isBlank()) {
+                rolesParseados.add(rol.getCodigoDRol().trim().toUpperCase(Locale.ROOT));
+            }
+        }
+        return rolesParseados;
     }
 
     /**

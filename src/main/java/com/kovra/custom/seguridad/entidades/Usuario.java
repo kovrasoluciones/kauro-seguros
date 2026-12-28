@@ -6,15 +6,22 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * Entidad JPA que representa a un usuario registrado en la tabla {@code TBUSUARIOS}.
+ * Entidad JPA que representa a un usuario registrado en la tabla
+ * {@code TBUSUARIOS}.
  *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
@@ -38,8 +45,19 @@ public class Usuario extends PanacheEntity {
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private List<SecretoDUsuario> secretosDUsuario;
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = KSeguridad.RolesDUsuario.TBROLUSUAR,
+            joinColumns = @JoinColumn(name = KSeguridad.RolesDUsuario.JoinColumns.IDUSUARIOS, nullable = false),
+            inverseJoinColumns = @JoinColumn(name = KSeguridad.RolesDUsuario.JoinColumns.IDENTROLES, nullable = false),
+            uniqueConstraints = @UniqueConstraint(name = KSeguridad.RolesDUsuario.Constraints.UKUSUARROL, columnNames = {
+        KSeguridad.RolesDUsuario.JoinColumns.IDUSUARIOS, KSeguridad.RolesDUsuario.JoinColumns.IDENTROLES})
+    )
+    private Set<Rol> roles = new LinkedHashSet<>();
+
     /**
-     * Crea una instancia vacía de usuario con su colección de secretos inicializada.
+     * Crea una instancia vacía de usuario con su colección de secretos
+     * inicializada.
      */
     public Usuario() {
         this.secretosDUsuario = new ArrayList<>();
@@ -127,7 +145,8 @@ public class Usuario extends PanacheEntity {
     }
 
     /**
-     * Asocia un nuevo secreto al usuario manteniendo sincronizados ambos lados de la relación.
+     * Asocia un nuevo secreto al usuario manteniendo sincronizados ambos lados
+     * de la relación.
      *
      * @param secreto secreto de usuario a añadir
      * @throws NullPointerException si {@code secreto} es {@code null}
@@ -139,13 +158,50 @@ public class Usuario extends PanacheEntity {
     }
 
     /**
-     * Desvincula un secreto del usuario manteniendo sincronizados ambos lados de la relación.
+     * Desvincula un secreto del usuario manteniendo sincronizados ambos lados
+     * de la relación.
      *
      * @param secreto secreto de usuario a retirar
      */
     public void removeSecretoDUsuario(SecretoDUsuario secreto) {
         if (secreto != null && this.secretosDUsuario.remove(secreto)) {
             secreto.setUsuario(null);
+        }
+    }
+
+    /**
+     * Devuelve una vista inmutable de los roles asignados al usuario.
+     *
+     * @return conjunto no modificable de roles del usuario
+     */
+    public Set<Rol> getRoles() {
+        return Collections.unmodifiableSet(roles);
+    }
+
+    /**
+     * Asigna un rol al usuario manteniendo sincronizados ambos lados de la
+     * relación muchos-a-muchos.
+     *
+     * @param rol rol a asignar
+     * @throws NullPointerException si {@code rol} es {@code null}
+     */
+    public void addRol(Rol rol) {
+        //TODO: Mensaje al log
+        Objects.requireNonNull(rol, "El rol no puede ser nulo");
+        if (this.roles.add(rol)) {
+            rol.getUsuariosInternal().add(this);
+        }
+    }
+
+    /**
+     * Retira un rol del usuario manteniendo sincronizados ambos lados de la
+     * relación muchos-a-muchos.
+     *
+     * @param rol rol a desvincular
+     */
+    public void removeRol(Rol rol) {
+        if (rol != null && this.roles.remove(rol)) {
+            rol.getUsuariosInternal().remove(this);
         }
     }
 

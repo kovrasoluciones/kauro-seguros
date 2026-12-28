@@ -214,6 +214,10 @@ public final class KSeguridad {
          * Refresh token ausente, inválido, expirado, revocado o reutilizado.
          */
         public static final String SEGUR00004 = "SEGUR00004";
+        /**
+         * Conflicto al intentar registrar un rol cuyo código ya existe.
+         */
+        public static final String SEGUR00005 = "SEGUR00005";
     }
 
     /**
@@ -299,6 +303,139 @@ public final class KSeguridad {
              */
             public static final String URETOK0000 = "URETOK0000";
         }
+    }
+
+    /**
+     * Constantes de mapeo y consultas para la entidad de roles.
+     */
+    public static final class Roles {
+
+        private Roles() {
+        }
+
+        /**
+         * Nombre de la tabla de roles.
+         */
+        public static final String TBENTROLES = "TBENTROLES";
+
+        /**
+         * Nombres de columnas de la tabla
+         * {@value KSeguridad.Roles#TBENTROLES}.
+         */
+        public static final class AtributosDEntidad {
+
+            private AtributosDEntidad() {
+            }
+
+            /**
+             * Identificador único del rol.
+             */
+            public static final String IDENTROLES = "IDENTROLES";
+            /**
+             * Código único de 10 caracteres del rol.
+             */
+            public static final String CODIGODROL = "CODIGODROL";
+            /**
+             * Descripción funcional del rol.
+             */
+            public static final String DESCRIDROL = "DESCRIDROL";
+        }
+
+        /**
+         * Nombres de consultas JPQL nombradas de roles.
+         */
+        public static final class Querys {
+
+            private Querys() {
+            }
+
+            /**
+             * Consulta que obtiene un rol por su código único.
+             */
+            public static final String SENROL0000 = "SENROL0000";
+        }
+
+    }
+
+    /**
+     * Constantes de mapeo y restricciones de la tabla intermedia de asignación
+     * de roles a usuarios.
+     */
+    public static final class RolesDUsuario {
+
+        private RolesDUsuario() {
+        }
+
+        /**
+         * Nombre de la tabla intermedia usuario–rol.
+         */
+        public static final String TBROLUSUAR = "TBROLUSUAR";
+
+        /**
+         * Nombres de columnas de enlace en
+         * {@value KSeguridad.RolesDUsuario#TBROLUSUAR}.
+         */
+        public static final class JoinColumns {
+
+            private JoinColumns() {
+            }
+
+            /**
+             * Clave foránea hacia el usuario.
+             */
+            public static final String IDUSUARIOS = KSeguridad.Usuarios.AtributosDEntidad.IDUSUARIOS;
+            /**
+             * Clave foránea hacia el rol.
+             */
+            public static final String IDENTROLES = KSeguridad.Roles.AtributosDEntidad.IDENTROLES;
+        }
+
+        /**
+         * Nombres de restricciones de base de datos sobre la tabla intermedia
+         * usuario–rol.
+         */
+        public static final class Constraints {
+
+            private Constraints() {
+            }
+
+            /**
+             * Restricción única compuesta por usuario y rol.
+             */
+            public static final String UKUSUARROL = "UKUSUARROL";
+        }
+
+    }
+
+    /**
+     * Identificadores de los sistemas de reglas CDI del módulo de seguridad.
+     */
+    public static final class SistemasDReglas {
+
+        private SistemasDReglas() {
+        }
+
+        /**
+         * Sistema de reglas para la validación del alta de roles.
+         */
+        public static final String SRPERSIROL = "SRPERSIROL";
+
+    }
+
+    /**
+     * Identificadores de las reglas individuales de validación del módulo de
+     * seguridad.
+     */
+    public static final class ReglasDSistema {
+
+        private ReglasDSistema() {
+        }
+
+        /**
+         * Regla que comprueba que el código de rol no exista previamente.
+         */
+        public static final String RENROL0000 = "RENROL0000";
+
     }
 
 }
