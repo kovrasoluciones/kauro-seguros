@@ -3,8 +3,9 @@ package com.kovra.custom.seguridad.recursos;
 import com.kovra.custom.seguridad.KSeguridad;
 import com.kovra.custom.seguridad.dtos.RequestLogin;
 import com.kovra.custom.seguridad.dtos.RequestRol;
+import com.kovra.custom.seguridad.dtos.RequestUsuario;
 import com.kovra.custom.seguridad.gestores.GestorDLogin;
-import com.kovra.custom.seguridad.gestores.GestorDRoles;
+import com.kovra.custom.seguridad.gestores.GestorDSeguridad;
 import com.kovra.custom.sistema.KSistema;
 import io.quarkus.security.Authenticated;
 import jakarta.annotation.security.PermitAll;
@@ -22,9 +23,10 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Recurso REST que expone los endpoints de autenticación y gestión de roles
- * bajo {@code /api/seguridad}. Requiere autenticación por defecto mediante
- * {@link Authenticated}, salvo los endpoints marcados con {@link PermitAll}.
+ * Recurso REST que expone los endpoints de autenticación y gestión de usuarios
+ * y roles bajo {@code /api/seguridad}. Requiere autenticación por defecto
+ * mediante {@link Authenticated}, salvo los endpoints marcados con
+ * {@link PermitAll}.
  *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
@@ -38,7 +40,7 @@ public class RecursosSeguridad {
     GestorDLogin gestorDLogin;
 
     @Inject
-    GestorDRoles gestorDRoles;
+    GestorDSeguridad gestorDSeguridad;
 
     /**
      * Autentica a un usuario a partir de sus credenciales y devuelve un token
@@ -96,6 +98,29 @@ public class RecursosSeguridad {
     }
 
     /**
+     * Registra un nuevo usuario de seguridad en PostgreSQL junto con su primer
+     * secreto hasheado con BCrypt. Solo accesible para usuarios con rol
+     * {@value KSistema.RolesDSistema#ROLBYADMIN} o
+     * {@value KSistema.RolesDSistema#ROLGESSEGU}.
+     *
+     * @param requestUsuario datos de entrada del usuario validados con Bean
+     * Validation
+     * @return respuesta HTTP {@code 201 Created} con
+     * {@link com.kovra.custom.seguridad.dtos.ResponseUsuario},
+     * {@code 400 Bad Request} ante errores de validación,
+     * {@code 401 Unauthorized} / {@code 403 Forbidden} si no está autorizado,
+     * {@code 409 Conflict} si el correo ya existe, o
+     * {@code 500 Internal Server Error} ante errores internos
+     */
+    @POST
+    @Path("/persistusuario")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({KSistema.RolesDSistema.ROLBYADMIN, KSistema.RolesDSistema.ROLGESSEGU})
+    public Response persistUsuario(@NotNull @Valid RequestUsuario requestUsuario) {
+        return this.gestorDSeguridad.persistUsuario(requestUsuario);
+    }
+
+    /**
      * Registra un nuevo rol de seguridad en PostgreSQL. Solo accesible para
      * usuarios con rol {@value KSistema.RolesDSistema#ROLBYADMIN} o
      * {@value KSistema.RolesDSistema#ROLGESSEGU}.
@@ -113,7 +138,7 @@ public class RecursosSeguridad {
     @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed({KSistema.RolesDSistema.ROLBYADMIN, KSistema.RolesDSistema.ROLGESSEGU})
     public Response persistRol(@NotNull @Valid RequestRol requestRol) {
-        return this.gestorDRoles.persistRol(requestRol);
+        return this.gestorDSeguridad.persistRol(requestRol);
     }
 
 }

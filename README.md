@@ -4,6 +4,14 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 
 ## Últimos cambios
 
+### 2026-12-28 — `16-featseguridad-implementar-endpoint-de-alta-de-usuarios-en-postgresql` (endpoint de alta de usuarios en PostgreSQL — #16)
+
+- **Alta de usuarios protegida por rol:** añadido el endpoint `POST /api/seguridad/persistusuario` (`@RolesAllowed({ROLBYADMIN, ROLGESSEGU})`) con `RequestUsuario` (email válido máx. 254, contraseña de 8 a 72 caracteres, nombre y primer apellido obligatorios, segundo apellido opcional) y `ResponseUsuario` sin exponer la entidad JPA ni la contraseña.
+- **Unificación de gestor y servicio:** renombrados `GestorDRoles` → `GestorDSeguridad` y `ServicioDRoles` → `ServicioDSeguridad` para coordinar tanto el alta de roles como el alta de usuarios.
+- **Hashing BCrypt y persistencia atómica:** `ServicioDSeguridad.persistUsuario(...)` genera el hash con `BcryptUtil.bcryptHash(char[])` limpiando el arreglo en memoria (`finally`) y `RepositorioUsuario.persistUsuario(...)` persiste `Usuario` (`TBUSUARIOS`) junto con su primer `SecretoDUsuario` (`TBSECUSUAR`, `numeroDSecreto = 1`) en una misma transacción.
+- **Motor de reglas CDI y normalización:** añadidos `SistemaDReglasPersistUsuario` (`SRPERSIUSU`) y `ReglaExistenciaUsuario` (`RUSUAR0000`, `409 Conflict` / `SEGUR00006`); el correo se normaliza en minúsculas y se lee con `getValorStringOriginal(...)` para mantener coherencia con `/login`.
+- **Tests:** ampliada `RecursosSeguridadTest` con 8 pruebas nuevas sobre `POST /api/seguridad/persistusuario` (`201` con y sin segundo apellido verificando hash BCrypt sin exponer contraseña, `400`, `401`, `403` y `409` `SEGUR00006`; `36/36` tests en verde con `.\mvnw.cmd -o test`, `BUILD SUCCESS`).
+
 ### 2026-12-28 — `8-featseguridad-crear-gestión-de-alta-de-roles-en-postgresql-e-incluirlos-en-el-claim-groups-del-jwt` (gestión de alta de roles y claim groups en JWT — #8)
 
 - **Alta de roles y autorización basada en roles:** añadido el endpoint `POST /api/seguridad/persistrol` (`@RolesAllowed({ROLBYADMIN, ROLGESSEGU})`) con `RequestRol` (código exacto de 10 caracteres, descripción de 3 a 255), `ResponseRol`, `GestorDRoles`, `ServicioDRoles` y `RepositorioDRoles`. `RecursosSeguridad` pasa a requerir `@Authenticated` por defecto manteniendo `@PermitAll` en `/login`, `/refresh` y `/logout`.
@@ -110,10 +118,11 @@ Remove-Item privateKey.pem
 | `POST` | `/api/seguridad/refresh` | `@PermitAll` | Cookie `kauro_refresh_token` | `200 OK` (`ResponseRefresh`: `token` + nueva cookie `kauro_refresh_token` rotada), `401 Unauthorized` (`ResponseError` `SEGUR00004` + limpieza de cookie), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
 | `POST` | `/api/seguridad/logout` | `@PermitAll` | Cookie `kauro_refresh_token` (opcional) | `204 No Content` (revoca el token si existe y limpia la cookie `kauro_refresh_token`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
 | `POST` | `/api/seguridad/persistrol` | `@RolesAllowed({ROLBYADMIN, ROLGESSEGU})` | `RequestRol` (`codigoDRol` de 10 caracteres, `descripcionDRol` de 3 a 255) | `201 Created` (`ResponseRol`: `codigoDRol`, `descripcionDRol`), `400 Bad Request` (`violations`), `401 Unauthorized`, `403 Forbidden`, `409 Conflict` (`ResponseError` `SEGUR00005`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
+| `POST` | `/api/seguridad/persistusuario` | `@RolesAllowed({ROLBYADMIN, ROLGESSEGU})` | `RequestUsuario` (`emailDUsuario`, `passwordDUsuario`, `nombreDUsuario`, `apellido1DUsuario`, `apellido2DUsuario` opcional) | `201 Created` (`ResponseUsuario`: `emailDUsuario`, `nombreDUsuario`, `apellido1DUsuario`, `apellido2DUsuario` sin contraseña), `400 Bad Request` (`violations`), `401 Unauthorized`, `403 Forbidden`, `409 Conflict` (`ResponseError` `SEGUR00006`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
 
 - **Tablas principales:** `TBUSUARIOS` (`IDUSUARIOS`, `EMAILUSUAR` único, `NOMBRUSUAR`, `APEL1USUAR`, `APEL2USUAR`), `TBSECUSUAR` (`PASSWUSUAR`, `NUMSCUSUAR`, FK obligatoria `IDUSUARIOS` con restricción única compuesta `UKSECUSUAR`), `TBREFTOKEN` (`HASHDTOKEN` único de 64 caracteres, `FAMILYUUID` indexado con `IXREFTOFAM`, `FECHACREAC`, `FECHAEXPIR`, `FECHAROTAC`, `FECHAREVOC`, FK obligatoria `IDUSUARIOS`), `TBENTROLES` (`IDENTROLES`, `CODIGODROL` único de 10 caracteres, `DESCRIDROL`) y `TBROLUSUAR` (tabla intermedia con `IDUSUARIOS`, `IDENTROLES` y restricción única compuesta `UKUSUARROL`).
 - **Named queries (`META-INF/DEFDQUERYS.xml`, JPA `4.0`):** `SUSUAR0000` (usuario por email con `LEFT JOIN FETCH u.roles`), `SSECUS0000` (último secreto por usuario), `SRETOK0000` (refresh token por hash SHA-256 con `JOIN FETCH r.usuario u LEFT JOIN FETCH u.roles`), `SENROL0000` (rol por código único) y `URETOK0000` (`<named-statement>` de revocación de familia con `jakarta.persistence.Statement`).
-- **Seguridad:** `RecursosSeguridad` aplica `@Authenticated` a nivel de clase, con `@PermitAll` únicamente en `/login`, `/refresh` y `/logout` y `@RolesAllowed({ROLBYADMIN, ROLGESSEGU})` en `/persistrol`. Contraseñas verificadas con `BcryptUtil.matches`, respuestas `401` genéricas para evitar enumeración de usuarios, JWT con claim `groups` omitido si el usuario carece de roles, refresh tokens opacos de 48 bytes (`SecureRandom` en Base64URL) almacenados únicamente como hash SHA-256 en BD, cookie `HttpOnly` + `SameSite=Lax` + `Path=/api/seguridad` (sin exponer `refreshToken` en el JSON), rotación en cada `/refresh` y revocación de familia ante reutilización.
+- **Seguridad:** `RecursosSeguridad` aplica `@Authenticated` a nivel de clase, con `@PermitAll` únicamente en `/login`, `/refresh` y `/logout` y `@RolesAllowed({ROLBYADMIN, ROLGESSEGU})` en `/persistrol` y `/persistusuario`. Contraseñas hasheadas con `BcryptUtil.bcryptHash(char[])` (limpiando el `char[]` en memoria) y verificadas con `BcryptUtil.matches`, respuestas `401` genéricas para evitar enumeración de usuarios, JWT con claim `groups` omitido si el usuario carece de roles, refresh tokens opacos de 48 bytes (`SecureRandom` en Base64URL) almacenados únicamente como hash SHA-256 en BD, cookie `HttpOnly` + `SameSite=Lax` + `Path=/api/seguridad` (sin exponer `refreshToken` en el JSON), rotación en cada `/refresh` y revocación de familia ante reutilización.
 
 ## Estructura del proyecto
 
@@ -132,9 +141,11 @@ kauro-seguros/
 │   │   │   │   ├── dtos/
 │   │   │   │   │   ├── RequestLogin.java
 │   │   │   │   │   ├── RequestRol.java
+│   │   │   │   │   ├── RequestUsuario.java
 │   │   │   │   │   ├── ResponseLogin.java
 │   │   │   │   │   ├── ResponseRefresh.java
-│   │   │   │   │   └── ResponseRol.java
+│   │   │   │   │   ├── ResponseRol.java
+│   │   │   │   │   └── ResponseUsuario.java
 │   │   │   │   ├── entidades/
 │   │   │   │   │   ├── RefreshToken.java
 │   │   │   │   │   ├── Rol.java
@@ -142,7 +153,7 @@ kauro-seguros/
 │   │   │   │   │   └── Usuario.java
 │   │   │   │   ├── gestores/
 │   │   │   │   │   ├── GestorDLogin.java
-│   │   │   │   │   └── GestorDRoles.java
+│   │   │   │   │   └── GestorDSeguridad.java
 │   │   │   │   ├── qualifiers/
 │   │   │   │   │   └── ServiciosDLogin.java
 │   │   │   │   ├── recursos/
@@ -158,11 +169,13 @@ kauro-seguros/
 │   │   │   │   │   │   ├── IServicioDLogin.java
 │   │   │   │   │   │   └── ServicioDLoginBasico.java
 │   │   │   │   │   ├── AbstractServicioSeguridad.java
-│   │   │   │   │   ├── ServicioDRoles.java
+│   │   │   │   │   ├── ServicioDSeguridad.java
 │   │   │   │   │   └── ServicioRefreshToken.java
 │   │   │   │   ├── sistemasdreglas/
 │   │   │   │   │   ├── ReglaExistenciaRol.java
-│   │   │   │   │   └── SistemaDReglasPersistRol.java
+│   │   │   │   │   ├── ReglaExistenciaUsuario.java
+│   │   │   │   │   ├── SistemaDReglasPersistRol.java
+│   │   │   │   │   └── SistemaDReglasPersistUsuario.java
 │   │   │   │   └── KSeguridad.java
 │   │   │   ├── sistema/
 │   │   │   │   ├── dtos/

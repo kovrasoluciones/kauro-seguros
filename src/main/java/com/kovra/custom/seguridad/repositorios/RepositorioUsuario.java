@@ -1,7 +1,9 @@
 package com.kovra.custom.seguridad.repositorios;
 
 import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.entidades.SecretoDUsuario;
 import com.kovra.custom.seguridad.entidades.Usuario;
+import com.kovra.custom.utilidades.EstructuraDDatos;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -33,6 +35,30 @@ public class RepositorioUsuario implements PanacheRepository<Usuario> {
         query.setParameter(KSeguridad.Usuarios.AtributosDEntidad.EMAILUSUAR, emailDUsuario);
         query.setMaxResults(1);
         Optional<Usuario> usuario = query.getResultStream().findFirst();
+        return usuario;
+    }
+
+    /**
+     * Crea y persiste un nuevo {@link Usuario} junto con su primer
+     * {@link SecretoDUsuario} (número secuencial {@code 1}) a partir del hash
+     * BCrypt previamente calculado en {@code eDatos}.
+     *
+     * @param eDatos estructura de datos con el correo en minúsculas, datos
+     * personales y hash BCrypt de la contraseña
+     * @return entidad {@link Usuario} persistida
+     */
+    public Usuario persistUsuario(EstructuraDDatos eDatos) {
+        Usuario usuario = new Usuario();
+        usuario.setEmailDUsuario(eDatos.getValorStringOriginal(KSeguridad.Usuarios.AtributosDEntidad.EMAILUSUAR));
+        usuario.setNombreDUsuario(eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.NOMBRUSUAR));
+        usuario.setApellido1DUsuario(eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.APEL1USUAR));
+        Object apellido2 = eDatos.getValor(KSeguridad.Usuarios.AtributosDEntidad.APEL2USUAR);
+        usuario.setApellido2DUsuario(apellido2 == null ? null : eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.APEL2USUAR));
+        SecretoDUsuario secreto = new SecretoDUsuario();
+        secreto.setNumeroDSecreto(1);
+        secreto.setPasswordDUsuario((String) eDatos.getValor(KSeguridad.SecretosDUsuario.AtributosDEntidad.PASSWUSUAR));
+        usuario.addSecretoDUsuario(secreto);
+        persist(usuario);
         return usuario;
     }
 
