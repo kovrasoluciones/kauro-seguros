@@ -52,4 +52,27 @@ public class DatosDPruebaGenerales {
         return response.then();
     }
 
+    /**
+     * Envía una petición {@code POST} JSON adjuntando opcionalmente un token
+     * Bearer JWT.
+     *
+     * @param request cuerpo de la petición o {@code null}
+     * @param token token JWT Bearer o {@code null} para omitir la cabecera
+     * {@code Authorization}
+     * @param path ruta relativa del endpoint
+     * @return respuesta validable de REST Assured
+     */
+    public static ValidatableResponse generarRespuestaConToken(Object request, String token, String path) {
+        RequestSpecification requestSpecification = given();
+        requestSpecification = requestSpecification.contentType(ContentType.JSON);
+        if (token != null) {
+            requestSpecification = requestSpecification.auth().oauth2(token);
+        }
+        if (request != null) {
+            requestSpecification = requestSpecification.body(request);
+        }
+        Response response = requestSpecification.when().post(path);
+        return response.then();
+    }
+
 }

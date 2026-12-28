@@ -1,18 +1,24 @@
 package com.kovra.custom.seguridad;
 
 import com.kovra.custom.seguridad.dtos.RequestLogin;
+import com.kovra.custom.seguridad.dtos.RequestRol;
 import com.kovra.custom.seguridad.entidades.RefreshToken;
+import com.kovra.custom.seguridad.entidades.Rol;
 import com.kovra.custom.seguridad.entidades.SecretoDUsuario;
 import com.kovra.custom.seguridad.entidades.Usuario;
+import com.kovra.custom.seguridad.repositorios.RepositorioDRoles;
 import com.kovra.custom.seguridad.repositorios.RepositorioRefreshToken;
 import com.kovra.custom.seguridad.repositorios.RepositorioSecretoDUsuario;
 import com.kovra.custom.seguridad.repositorios.RepositorioUsuario;
 import com.kovra.custom.sistema.DatosDPruebaGenerales;
+import com.kovra.custom.utilidades.EstructuraDDatos;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.Cookie;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.hamcrest.CoreMatchers;
 import static org.hamcrest.CoreMatchers.is;
@@ -26,8 +32,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Pruebas de integración REST ({@code @QuarkusTest}) para los endpoints
- * {@code POST /api/seguridad/login}, {@code POST /api/seguridad/refresh} y
- * {@code POST /api/seguridad/logout}.
+ * {@code POST /api/seguridad/login}, {@code POST /api/seguridad/refresh},
+ * {@code POST /api/seguridad/logout} y {@code POST /api/seguridad/persistrol}.
  *
  * @since KAURO-SEGUROS-dev-0.0-SNAPSHOT
  * @author Sergio_MP
@@ -43,6 +49,9 @@ public class RecursosSeguridadTest {
 
     @InjectMock
     RepositorioRefreshToken repositorioRefreshToken;
+
+    @InjectMock
+    RepositorioDRoles repositorioDRoles;
 
     @Test
     void testLoginExitoso() {
@@ -299,6 +308,123 @@ public class RecursosSeguridadTest {
         Cookie cookieSalida = validatableResponse.statusCode(204).extract().detailedCookie(KSeguridad.REKCOOKNAM);
         validarCookieLimpiada(cookieSalida);
         Mockito.verify(this.repositorioRefreshToken).getRefreshToken(hashEsperado);
+    }
+
+    @Test
+    void testLoginConRolesIncluyeClaimGroupsEnJwt() {
+        Rol rolConsulta = DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLCONSULT, "CONSULTA");
+        Rol rolGestion = DatosPruebaSeguridad.crearRolDemo(2L, DatosPruebaSeguridad.ROLGESTION, "GESTION");
+        String token = obtenerTokenDemo(rolConsulta, rolGestion);
+        JsonPath claims = JsonPath.from(DatosPruebaSeguridad.decodificarPayloadJwt(token));
+        List<String> groups = claims.getList("groups", String.class);
+        Assertions.assertNotNull(groups);
+        Assertions.assertEquals(2, groups.size());
+        Assertions.assertTrue(groups.contains(DatosPruebaSeguridad.ROLCONSULT));
+        Assertions.assertTrue(groups.contains(DatosPruebaSeguridad.ROLGESTION));
+        Assertions.assertTrue(groups.stream().allMatch(g -> g != null && !g.isBlank()));
+    }
+
+    @Test
+    void testLoginSinRolesOmiteClaimGroupsEnJwt() {
+        String token = obtenerTokenDemo();
+        JsonPath claims = JsonPath.from(DatosPruebaSeguridad.decodificarPayloadJwt(token));
+        Assertions.assertNull(claims.get("groups"));
+    }
+
+    @Test
+    void testRefreshConservaClaimGroupsEnNuevoJwt() {
+        String tokenInicial = "token-opaco-con-rol";
+        Rol rolGestion = DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLGESTION, "GESTION");
+        Usuario usuario = DatosPruebaSeguridad.crearUsuarioDemoConRoles(rolGestion);
+        RefreshToken refreshToken = DatosPruebaSeguridad.crearRefreshTokenDemo(usuario, tokenInicial);
+        when(this.repositorioRefreshToken.getRefreshToken(refreshToken.getTokenHash())).thenReturn(Optional.of(refreshToken));
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConCookie(KSeguridad.REKCOOKNAM, tokenInicial, "/api/seguridad/refresh");
+        String nuevoJwt = validatableResponse.statusCode(200).extract().path("token");
+        JsonPath claims = JsonPath.from(DatosPruebaSeguridad.decodificarPayloadJwt(nuevoJwt));
+        List<String> groups = claims.getList("groups", String.class);
+        Assertions.assertNotNull(groups);
+        Assertions.assertEquals(1, groups.size());
+        Assertions.assertTrue(groups.contains(DatosPruebaSeguridad.ROLGESTION));
+    }
+
+    @Test
+    void testPersistRolExitosoDevuelve201() {
+        String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLGESTION, "GESTION"));
+        Rol rolPersistido = DatosPruebaSeguridad.crearRolDemo(10L, DatosPruebaSeguridad.ROLNUEVO00, "ROL DE PRUEBA");
+        when(this.repositorioDRoles.getRol(DatosPruebaSeguridad.ROLNUEVO00)).thenReturn(Optional.empty());
+        when(this.repositorioDRoles.persistRol(Mockito.any(EstructuraDDatos.class))).thenReturn(rolPersistido);
+        RequestRol requestRol = new RequestRol("rolnuevo00", "Rol de prueba");
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, token, "/api/seguridad/persistrol");
+        validatableResponse.statusCode(201)
+                .body("codigoDRol", is(DatosPruebaSeguridad.ROLNUEVO00))
+                .body("descripcionDRol", is("ROL DE PRUEBA"))
+                .body("id", nullValue())
+                .body("usuarios", nullValue());
+        ArgumentCaptor<EstructuraDDatos> captor = ArgumentCaptor.forClass(EstructuraDDatos.class);
+        Mockito.verify(this.repositorioDRoles).persistRol(captor.capture());
+        EstructuraDDatos eDatos = captor.getValue();
+        Assertions.assertEquals(DatosPruebaSeguridad.ROLNUEVO00, eDatos.getValorString(KSeguridad.Roles.AtributosDEntidad.CODIGODROL));
+        Assertions.assertEquals("ROL DE PRUEBA", eDatos.getValorString(KSeguridad.Roles.AtributosDEntidad.DESCRIDROL));
+    }
+
+    @Test
+    void testPersistRolDuplicadoDevuelve409() {
+        String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLADMIN00, "ADMIN"));
+        Rol rolExistente = DatosPruebaSeguridad.crearRolDemo(10L, DatosPruebaSeguridad.ROLNUEVO00, "EXISTENTE");
+        when(this.repositorioDRoles.getRol(DatosPruebaSeguridad.ROLNUEVO00)).thenReturn(Optional.of(rolExistente));
+        RequestRol requestRol = new RequestRol(DatosPruebaSeguridad.ROLNUEVO00, "Rol duplicado");
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, token, "/api/seguridad/persistrol");
+        validatableResponse.statusCode(409)
+                .body("codigoDError", is(KSeguridad.CodigosDError.SEGUR00005))
+                .body("mensajeDError", is("Ya existe un rol para el código " + DatosPruebaSeguridad.ROLNUEVO00 + "."));
+        Mockito.verify(this.repositorioDRoles, Mockito.never()).persistRol(Mockito.any(EstructuraDDatos.class));
+    }
+
+    @Test
+    void testPersistRolCodigoInvalidoDevuelve400() {
+        String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLGESTION, "GESTION"));
+        RequestRol requestRol = new RequestRol("CORTO", "Descripción válida");
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, token, "/api/seguridad/persistrol");
+        validatableResponse.statusCode(400).body("violations", CoreMatchers.notNullValue());
+        Mockito.verifyNoInteractions(this.repositorioDRoles);
+    }
+
+    @Test
+    void testPersistRolDescripcionVaciaDevuelve400() {
+        String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLGESTION, "GESTION"));
+        RequestRol requestRol = new RequestRol(DatosPruebaSeguridad.ROLNUEVO00, "");
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, token, "/api/seguridad/persistrol");
+        validatableResponse.statusCode(400).body("violations", CoreMatchers.notNullValue());
+        Mockito.verifyNoInteractions(this.repositorioDRoles);
+    }
+
+    @Test
+    void testPersistRolSinRolAutorizadoDevuelve403() {
+        String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLCONSULT, "CONSULTA"));
+        RequestRol requestRol = new RequestRol(DatosPruebaSeguridad.ROLNUEVO00, "Rol sin permiso");
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, token, "/api/seguridad/persistrol");
+        validatableResponse.statusCode(403);
+        Mockito.verifyNoInteractions(this.repositorioDRoles);
+    }
+
+    @Test
+    void testPersistRolSinTokenDevuelve401() {
+        RequestRol requestRol = new RequestRol(DatosPruebaSeguridad.ROLNUEVO00, "Rol sin token");
+        ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, null, "/api/seguridad/persistrol");
+        validatableResponse.statusCode(401);
+        Mockito.verifyNoInteractions(this.repositorioDRoles);
+    }
+
+    private String obtenerTokenDemo(Rol... roles) {
+        Usuario usuario = DatosPruebaSeguridad.crearUsuarioDemoConRoles(roles);
+        SecretoDUsuario secreto = DatosPruebaSeguridad.crearSecretoDUsuarioDemo(usuario);
+        when(this.repositorioUsuario.getUsuario(DatosPruebaSeguridad.USUARDDEMO)).thenReturn(Optional.of(usuario));
+        when(this.repositorioSecretoDUsuario.getSecretoActual(1L)).thenReturn(Optional.of(secreto));
+        RequestLogin requestLogin = new RequestLogin(DatosPruebaSeguridad.USUARDDEMO, DatosPruebaSeguridad.PASSWDDEMO);
+        return DatosDPruebaGenerales.generarRespuesta(requestLogin, "/api/seguridad/login")
+                .statusCode(200)
+                .extract()
+                .path("token");
     }
 
     private void validarCookieLimpiada(Cookie cookieSalida) {

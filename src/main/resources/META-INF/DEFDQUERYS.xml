@@ -3,9 +3,10 @@
                  xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm/orm_4_0.xsd"
                  version="4.0">
     <!-- ###################################################### SEGURIDAD ##################################################################################################### -->
+    <!-- NAMEDQUERIES -->
     <!-- Usuarios -->
     <named-query name="SUSUAR0000">
-        <query>SELECT u FROM Usuario u WHERE u.emailDUsuario=:EMAILUSUAR</query>
+        <query>SELECT u FROM Usuario u LEFT JOIN FETCH u.roles WHERE u.emailDUsuario=:EMAILUSUAR</query>
     </named-query>
     <!-- Secretos de usuario -->
     <named-query name="SSECUS0000">
@@ -13,8 +14,14 @@
     </named-query>
     <!-- Refresh tokens -->
     <named-query name="SRETOK0000">
-        <query>SELECT r FROM RefreshToken r JOIN FETCH r.usuario WHERE r.tokenHash = :HASHDTOKEN</query>
+        <query>SELECT r FROM RefreshToken r JOIN FETCH r.usuario u LEFT JOIN FETCH u.roles WHERE r.tokenHash = :HASHDTOKEN</query>
+    </named-query>    
+    <!-- Roles -->
+    <named-query name="SENROL0000">
+        <query>SELECT r FROM Rol r WHERE r.codigoDRol=:CODIGODROL</query>
     </named-query>
+    <!-- NAMEDSTATEMENT -->
+    <!-- Refresh tokens -->
     <named-statement name="URETOK0000">
         <statement>UPDATE RefreshToken r SET r.fechaDRevocacion = :FECHAREVOC WHERE r.identificadorDFamilia = :FAMILYUUID AND r.fechaDRevocacion IS NULL</statement>
     </named-statement>
