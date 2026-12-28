@@ -35,6 +35,9 @@ public class DatosPruebaSeguridad {
     public static final String ROLADMIN00 = KSistema.RolesDSistema.ROLBYADMIN;
     public static final String ROLCONSULT = "ROLCONSULT";
     public static final String ROLNUEVO00 = "ROLNUEVO00";
+    public static final String USUARNUEVO = "nuevo@demo.es";
+    public static final String USUARNUEUP = "NUEVO@Demo.ES";
+    public static final String PASSWNUEVA = "ClaveSegura1!";
 
     public static Usuario crearUsuarioDemo() {
         Usuario usuario = new Usuario();
@@ -43,6 +46,16 @@ public class DatosPruebaSeguridad {
         usuario.setNombreDUsuario(NOMBRDDEMO);
         usuario.setApellido1DUsuario(APEL1DDEMO);
         usuario.setApellido2DUsuario(APEL2DDEMO);
+        return usuario;
+    }
+
+    public static Usuario crearUsuarioNuevoDemo(String email, String nombre, String apellido1, String apellido2) {
+        Usuario usuario = new Usuario();
+        usuario.id = 2L;
+        usuario.setEmailDUsuario(email);
+        usuario.setNombreDUsuario(nombre);
+        usuario.setApellido1DUsuario(apellido1);
+        usuario.setApellido2DUsuario(apellido2);
         return usuario;
     }
 

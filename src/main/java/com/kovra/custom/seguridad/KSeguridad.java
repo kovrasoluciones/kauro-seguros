@@ -218,6 +218,11 @@ public final class KSeguridad {
          * Conflicto al intentar registrar un rol cuyo código ya existe.
          */
         public static final String SEGUR00005 = "SEGUR00005";
+        /**
+         * Conflicto al intentar registrar un usuario cuyo correo electrónico ya
+         * existe.
+         */
+        public static final String SEGUR00006 = "SEGUR00006";
     }
 
     /**
@@ -416,6 +421,10 @@ public final class KSeguridad {
         }
 
         /**
+         * Sistema de reglas para la validación del alta de usuarios.
+         */
+        public static final String SRPERSIUSU = "SRPERSIUSU";
+        /**
          * Sistema de reglas para la validación del alta de roles.
          */
         public static final String SRPERSIROL = "SRPERSIROL";
@@ -431,6 +440,11 @@ public final class KSeguridad {
         private ReglasDSistema() {
         }
 
+        /**
+         * Regla que comprueba que el correo electrónico del usuario no exista
+         * previamente.
+         */
+        public static final String RUSUAR0000 = "RUSUAR0000";
         /**
          * Regla que comprueba que el código de rol no exista previamente.
          */
