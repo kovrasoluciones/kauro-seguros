@@ -1,0 +1,5 @@
+# Garantiza saltos de linea compatibles por plataforma en scripts del wrapper Maven
+mvnw text eol=lf
+*.sh text eol=lf
+mvnw.cmd text eol=crlf
+*.cmd text eol=crlf
