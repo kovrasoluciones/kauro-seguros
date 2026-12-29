@@ -4,6 +4,13 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 
 ## Últimos cambios
 
+### 2026-12-29 — `9-featsistema-configurar-logging-de-la-aplicación-con-rotación-de-ficheros-e-id-de-correlación` (logging centralizado, rotación e ID de correlación — #9)
+
+- **Logging centralizado y rotación:** configurados en `application.properties` consola y fichero con rotación por tamaño (`20M`, `10` copias; `50M` / `15` en `%prod`) y fecha (`.yyyy-MM-dd`), formato con `correlationId` del MDC (`[cid=%X{correlationId}]`) y niveles por perfil sobrescribibles con `KAURO_LOG_LEVEL` y `KAURO_LOG_APP_LEVEL` para toda la jerarquía `com.kovra.custom`.
+- **Directorio de logs compatible con CI y producción:** parametrizado `quarkus.log.file.path=${KAURO_LOG_DIR:${kauro.log.dir:logs}}/kauro-seguros.log` con `%prod.kauro.log.dir=logs` (evitando fallos de permisos de `/var/log` en `HealthCheckIT` y CI), `KAURO_LOG_DIR: target/it-logs` en `.github/workflows/ci.yml`, `/logs/` anclado en la raíz en `.gitignore` y variables documentadas en `.env.example`.
+- **Filtro de correlación y prevención de *log injection*:** añadido `CorrelationIdFilter` (`@Provider`, `@Priority(Priorities.AUTHENTICATION - 100)`) que lee o genera `X-Correlation-Id` (lista blanca `^[A-Za-z0-9._-]{1,128}$`), lo propaga al MDC y a la respuesta en las peticiones JAX-RS y lo limpia siempre en `finally`. Expuesta la cabecera en CORS `%dev.`.
+- **Resolución de TODOs y tests:** sustituidos los `//TODO` de `GestorDLogin.init()` por `LOG.error(...)` con placeholders SLF4J y añadida `CorrelationIdFilterTest` (`@QuarkusTest`) cubriendo generación, reutilización (`400` y `204`), sanitización frente a *log injection* y limpieza del MDC.
+
 ### 2026-12-29 — `3-choreci-habilitar-ejecución-de-tests-de-integración-empaquetados-en-pipeline` (pipeline CI con tests de integración empaquetados — #3)
 
 - **Workflow de CI en GitHub Actions:** añadido `.github/workflows/ci.yml` disparado en `push` y `pull_request` hacia `dev` y `main`, con JDK 21 (Temurin), caché de dependencias Maven, servicio PostgreSQL 16 efímero, generación efímera de claves RSA PKCS#8 con OpenSSL y ejecución de `./mvnw -B verify -DskipITs=false`.
@@ -120,9 +127,18 @@ Copia `.env.example` a `.env` en local (nunca subas `.env` ni claves reales a Gi
 | `KAURO_SEGUROS_TTL_TOKEN_JWT` | `kauro.seguros.seguridad.ttltokenjwt` | Duración del access token JWT (`PT10M` por defecto) |
 | `KAURO_SEGUROS_TTL_TOKEN_OPACO` | `kauro.seguros.seguridad.ttltokenopaco` | Duración del refresh token opaco (`PT30H` por defecto) |
 | `KAURO_SEGUROS_COOKIE_SECURE` | `kauro.seguros.seguridad.cookiesecure` | Atributo `Secure` de la cookie (`true` por defecto; `false` en `%dev`/`%test`) |
+| `KAURO_LOG_DIR` | `quarkus.log.file.path` | Directorio de ficheros de log (`logs` en `%prod`, `target/logs` en `.env.example`, `target/it-logs` en CI) |
+| `KAURO_LOG_LEVEL` | `quarkus.log.level` | Nivel global de log (`INFO` en `%dev`, `WARN` en `%test`/`%prod`) |
+| `KAURO_LOG_APP_LEVEL` | `quarkus.log.category."com.kovra.custom".level` | Nivel de log del paquete `com.kovra.custom` (`DEBUG` en `%dev`, `INFO` en `%test`/`%prod`) |
 
 - **Esquema de BD:** `%dev.quarkus.hibernate-orm.schema-management.strategy=update` está restringido al perfil de desarrollo; named queries declaradas en `META-INF/DEFDQUERYS.xml`.
-- **CORS (solo en desarrollo):** `%dev.quarkus.http.cors.enabled=true`, `%dev.quarkus.http.cors.origins=http://localhost:5173` y `%dev.quarkus.http.cors.access-control-allow-credentials=true` (métodos `GET,POST,PUT,PATCH,DELETE,OPTIONS`, cabeceras `accept,authorization,content-type,x-requested-with`).
+- **CORS (solo en desarrollo):** `%dev.quarkus.http.cors.enabled=true`, `%dev.quarkus.http.cors.origins=http://localhost:5173` y `%dev.quarkus.http.cors.access-control-allow-credentials=true` (métodos `GET,POST,PUT,PATCH,DELETE,OPTIONS`, cabeceras `accept,authorization,content-type,x-requested-with,x-correlation-id`, cabecera expuesta `X-Correlation-Id`).
+
+### Logging centralizado e ID de correlación
+
+- **Salidas y rotación:** consola y fichero (`${KAURO_LOG_DIR:${kauro.log.dir:logs}}/kauro-seguros.log`) con rotación por tamaño (`20M`, `10` copias; `50M` / `15` en `%prod`) y fecha (`.yyyy-MM-dd`). En `%test` la escritura a fichero está desactivada (`%test.quarkus.log.file.enabled=false`). El directorio raíz `/logs/` está ignorado en `.gitignore`.
+- **Correlación (`X-Correlation-Id` / MDC):** `CorrelationIdFilter` valida la cabecera entrante con lista blanca (`^[A-Za-z0-9._-]{1,128}$`) o genera un `UUID`, lo almacena en el MDC bajo `correlationId` (`[cid=%X{correlationId}]`), lo devuelve en la respuesta de las peticiones JAX-RS y lo elimina siempre en `finally`.
+- **Política de privacidad:** nunca se registran contraseñas, hashes BCrypt, tokens JWT, claves privadas ni la cabecera `Authorization`.
 
 ### Generación local de claves RSA (PKCS#8) para JWT
 
@@ -211,6 +227,8 @@ kauro-seguros/
 │   │   │   ├── sistema/
 │   │   │   │   ├── dtos/
 │   │   │   │   │   └── ResponseError.java
+│   │   │   │   ├── logs/
+│   │   │   │   │   └── CorrelationIdFilter.java
 │   │   │   │   └── KSistema.java
 │   │   │   ├── sistemasdreglas/
 │   │   │   │   ├── qualifiers/
@@ -231,6 +249,8 @@ kauro-seguros/
 │           │   ├── DatosPruebaSeguridad.java
 │           │   └── RecursosSeguridadTest.java
 │           ├── sistema/
+│           │   ├── logs/
+│           │   │   └── CorrelationIdFilterTest.java
 │           │   └── DatosDPruebaGenerales.java
 │           ├── HealthCheckIT.java
 │           └── HealthCheckTest.java
