@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  pull_request:
+    branches:
+      - dev
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: kauro_seguros_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kauro_seguros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 y caché Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verificar permisos y saltos de línea de mvnw
+        run: |
+          if [ ! -x ./mvnw ]; then
+            echo "ERROR: ./mvnw no tiene permiso ejecutable (+x)." >&2
+            exit 1
+          fi
+          if grep -q $'\r' ./mvnw; then
+            echo "ERROR: ./mvnw contiene saltos de línea CRLF." >&2
+            exit 1
+          fi
+
+      - name: Generar claves RSA PKCS#8 efímeras para pruebas
+        run: |
+          openssl genrsa -out privateKey.pem 2048
+          openssl pkcs8 -topk8 -nocrypt -inform pem -in privateKey.pem -outform pem -out src/main/resources/privateKeyPkcs8.pem
+          openssl rsa -pubout -in privateKey.pem -out src/main/resources/publicKey.pem
+          rm -f privateKey.pem
+
+      - name: Compilar y ejecutar tests unitarios e integración empaquetados
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/kauro_seguros_test
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          JWT_ISSUER: https://kauro-seguros.local
+          JWT_PRIVATE_KEY_LOCATION: privateKeyPkcs8.pem
+          JWT_PUBLIC_KEY_LOCATION: publicKey.pem
+          KAURO_SEGUROS_COOKIE_SECURE: "false"
+        run: ./mvnw -B verify -DskipITs=false

@@ -4,6 +4,12 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 
 ## Últimos cambios
 
+### 2026-12-29 — `3-choreci-habilitar-ejecución-de-tests-de-integración-empaquetados-en-pipeline` (pipeline CI con tests de integración empaquetados — #3)
+
+- **Workflow de CI en GitHub Actions:** añadido `.github/workflows/ci.yml` disparado en `push` y `pull_request` hacia `dev` y `main`, con JDK 21 (Temurin), caché de dependencias Maven, servicio PostgreSQL 16 efímero, generación efímera de claves RSA PKCS#8 con OpenSSL y ejecución de `./mvnw -B verify -DskipITs=false`.
+- **Compatibilidad Linux del Maven Wrapper:** añadido `.gitattributes` fijando `eol=lf` para `mvnw` y `*.sh` (y `eol=crlf` para `mvnw.cmd` y `*.cmd`), junto con verificación explícita en CI de permiso ejecutable (`+x`, modo `100755`) y ausencia de saltos CRLF en `./mvnw`.
+- **Documentación y verificación:** documentado el pipeline y el comando de verificación empaquetada en `README.md`. Verificado en local con `.\mvnw.cmd -o verify -DskipITs=false` (`38/38` `@QuarkusTest` + `2/2` `HealthCheckIT` `@QuarkusIntegrationTest`, `BUILD SUCCESS`).
+
 ### 2026-12-29 — `1-choreapi-sustituir-greetingresource-por-smallrye-health-y-corregir-higiene-base` (SmallRye Health, Automatic-Module-Name e higiene base — #1)
 
 - **Health check estándar:** añadida la extensión `quarkus-smallrye-health` en `pom.xml` (versión gestionada por `quarkus-bom`) exponiendo `GET /q/health` (`200 OK`, `status: "UP"`). Se confirma la retirada del endpoint temporal `GET /hello` (`404`, eliminado previamente en `#5`).
@@ -82,7 +88,20 @@ Ejecutar desde la raíz de `kauro-seguros`:
 
 # Empaquetar la aplicación
 .\mvnw.cmd package
+
+# Ejecutar pruebas unitarias (@QuarkusTest), empaquetado e integración (@QuarkusIntegrationTest)
+.\mvnw.cmd verify -DskipITs=false
 ```
+
+*(En Linux/macOS usa `./mvnw` en lugar de `.\mvnw.cmd`.)*
+
+## Integración continua (CI)
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta automáticamente en cada `push` y `pull_request` hacia las ramas `dev` y `main` (con permisos `contents: read` y cancelación de ejecuciones obsoletas por rama):
+
+- Configura **JDK 21** (Temurin) con **caché Maven** y levanta un servicio **PostgreSQL 16** efímero (`kauro_seguros_test`).
+- Verifica que `./mvnw` conserve permiso ejecutable (`+x`) y saltos de línea LF (respaldado por `.gitattributes`).
+- Genera un par de claves RSA PKCS#8 efímero con OpenSSL para pruebas y ejecuta `./mvnw -B verify -DskipITs=false`, validando tanto las pruebas `@QuarkusTest` como los tests empaquetados `@QuarkusIntegrationTest` (`HealthCheckIT`).
 
 ## Configuración, PostgreSQL, JWT y CORS
 
@@ -137,6 +156,9 @@ Remove-Item privateKey.pem
 
 ```text
 kauro-seguros/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── .mvn/
 ├── src/
 │   ├── main/
@@ -214,6 +236,7 @@ kauro-seguros/
 │           └── HealthCheckTest.java
 ├── .dockerignore
 ├── .env.example
+├── .gitattributes
 ├── .gitignore
 ├── mvnw
 ├── mvnw.cmd
