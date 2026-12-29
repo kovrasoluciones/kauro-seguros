@@ -15,6 +15,8 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Gestor de autenticación encargado de resolver dinámicamente la estrategia
@@ -26,6 +28,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  */
 @ApplicationScoped
 public class GestorDLogin {
+
+    private static final Logger LOG = LoggerFactory.getLogger(GestorDLogin.class);
 
     @ConfigProperty(name = KSeguridad.PropiedadesDConfiguracion.SERVCLOGIN, defaultValue = KSeguridad.Servicios.LOGINBASIC)
     String codigoDServicioDLogin;
@@ -48,16 +52,12 @@ public class GestorDLogin {
         ServiciosDLogin.Literal literal = new ServiciosDLogin.Literal(this.codigoDServicioDLogin);
         Instance<IServicioDLogin> instancia = this.instancias.select(literal);
         if (instancia.isUnsatisfied()) {
-            //TODO: LLevar el mensaje al log cuando este dispoible
-            /*
-            No se encontró ninguna implementación del servicio de login para la propiedad 'kauro.seguros.servicio.login' (valor: '<valor>'). Revisa que el valor esté registrado y anotado como bean CDI (@ApplicationScoped)
-             */
+            LOG.error("No se encontró ninguna implementación del servicio de login para la propiedad '{}' (valor: '{}'). Revisa que el valor esté registrado y anotado como bean CDI (@ApplicationScoped).",
+                    KSeguridad.PropiedadesDConfiguracion.SERVCLOGIN, this.codigoDServicioDLogin);
         }
         if (instancia.isAmbiguous()) {
-            //TODO: LLevar el mensaje al log cuando este dispoible
-            /*
-            Se encontraron múltiples implementaciones del servicio de login para la propiedad 'kauro.seguros.servicio.login' (valor: '<valor>'). Revisa que los calificadores o nombres de bean no estén duplicados.
-             */
+            LOG.error("Se encontraron múltiples implementaciones del servicio de login para la propiedad '{}' (valor: '{}'). Revisa que los calificadores o nombres de bean no estén duplicados.",
+                    KSeguridad.PropiedadesDConfiguracion.SERVCLOGIN, this.codigoDServicioDLogin);
         }
         if (instancia.isResolvable()) {
             this.servicioDLogin = instancia.get();

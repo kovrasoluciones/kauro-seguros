@@ -2,6 +2,7 @@
 target/
 *.class
 *.log
+/logs/
 
 # BlueJ files
 *.ctxt

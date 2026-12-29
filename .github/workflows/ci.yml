@@ -74,4 +74,5 @@ jobs:
           JWT_PRIVATE_KEY_LOCATION: privateKeyPkcs8.pem
           JWT_PUBLIC_KEY_LOCATION: publicKey.pem
           KAURO_SEGUROS_COOKIE_SECURE: "false"
+          KAURO_LOG_DIR: target/it-logs
         run: ./mvnw -B verify -DskipITs=false
