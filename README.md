@@ -4,6 +4,13 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 
 ## Últimos cambios
 
+### 2026-12-29 — `1-choreapi-sustituir-greetingresource-por-smallrye-health-y-corregir-higiene-base` (SmallRye Health, Automatic-Module-Name e higiene base — #1)
+
+- **Health check estándar:** añadida la extensión `quarkus-smallrye-health` en `pom.xml` (versión gestionada por `quarkus-bom`) exponiendo `GET /q/health` (`200 OK`, `status: "UP"`). Se confirma la retirada del endpoint temporal `GET /hello` (`404`, eliminado previamente en `#5`).
+- **Nombre de módulo en manifiesto JAR:** configurada en `pom.xml` la propiedad `quarkus.package.jar.manifest.attributes.Automatic-Module-Name=com.kovra.custom.kauro.seguros` para que `quarkus:build` (`<packaging>quarkus</packaging>`) incluya `Automatic-Module-Name: com.kovra.custom.kauro.seguros` en `META-INF/MANIFEST.MF` de `target/quarkus-app/app/kauro-seguros-1.0.0.jar` y `target/quarkus-app/quarkus-run.jar`. *(Nota: en Quarkus `4.0.2.1`, durante `mvnw test` / análisis previo al empaquetado, `DirectoryPathTree` abre `target/classes` con `manifestEnabled=false` y sigue emitiendo el aviso de nombre computado.)*
+- **Higiene base:** añadido salto de línea final POSIX en `.dockerignore` y aplicado permiso ejecutable (`+x`, modo `100755`) a `mvnw` en el índice de Git.
+- **Pruebas:** añadidas `HealthCheckTest` (`@QuarkusTest`) y `HealthCheckIT` (`@QuarkusIntegrationTest`) verificando `GET /q/health` (`200` / `"UP"`) y `GET /hello` (`404`); `38/38` tests en verde (`BUILD SUCCESS`).
+
 ### 2026-12-28 — `16-featseguridad-implementar-endpoint-de-alta-de-usuarios-en-postgresql` (endpoint de alta de usuarios en PostgreSQL — #16)
 
 - **Alta de usuarios protegida por rol:** añadido el endpoint `POST /api/seguridad/persistusuario` (`@RolesAllowed({ROLBYADMIN, ROLGESSEGU})`) con `RequestUsuario` (email válido máx. 254, contraseña de 8 a 72 caracteres, nombre y primer apellido obligatorios, segundo apellido opcional) y `ResponseUsuario` sin exponer la entidad JPA ni la contraseña.
@@ -51,6 +58,7 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 | Hibernate ORM Panache + PostgreSQL | Gestionadas por BOM | Persistencia JPA (`quarkus-hibernate-orm-panache`, `quarkus-jdbc-postgresql`) |
 | SmallRye JWT | Gestionada por BOM | Emisión y verificación JWT (`quarkus-smallrye-jwt`, `quarkus-smallrye-jwt-build`) |
 | Elytron Security Common | Gestionada por BOM | Hashing y verificación BCrypt (`quarkus-elytron-security-common`) |
+| SmallRye Health | Gestionada por BOM | Observabilidad y comprobaciones de salud (`quarkus-smallrye-health`) |
 | Maven Wrapper (`mvnw`) | — | Compilación, empaquetado y tests |
 | JUnit / REST Assured / Mockito | Gestionadas por BOM | Pruebas (`quarkus-junit`, `rest-assured`, `quarkus-junit-mockito`) |
 
@@ -114,6 +122,7 @@ Remove-Item privateKey.pem
 
 | Método | Ruta | Acceso | Petición | Respuestas |
 | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/q/health` | Público (SmallRye Health) | — | `200 OK` (`status: "UP"`), `503 Service Unavailable` (`status: "DOWN"`) |
 | `POST` | `/api/seguridad/login` | `@PermitAll` | `RequestLogin` (`emailDUsuario`, `passwordDUsuario`) | `200 OK` (`ResponseLogin`: `token`, `nombreDUsuario`, `apellido1DUsuario`, `apellido2DUsuario` + `Set-Cookie: kauro_refresh_token` `HttpOnly`, 30h), `400 Bad Request` (`violations`), `401 Unauthorized` (`ResponseError` genérico `SEGUR00000`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
 | `POST` | `/api/seguridad/refresh` | `@PermitAll` | Cookie `kauro_refresh_token` | `200 OK` (`ResponseRefresh`: `token` + nueva cookie `kauro_refresh_token` rotada), `401 Unauthorized` (`ResponseError` `SEGUR00004` + limpieza de cookie), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
 | `POST` | `/api/seguridad/logout` | `@PermitAll` | Cookie `kauro_refresh_token` (opcional) | `204 No Content` (revoca el token si existe y limpia la cookie `kauro_refresh_token`), `500 Internal Server Error` (`ResponseError` `SISTE00000`) |
@@ -199,8 +208,10 @@ kauro-seguros/
 │           ├── seguridad/
 │           │   ├── DatosPruebaSeguridad.java
 │           │   └── RecursosSeguridadTest.java
-│           └── sistema/
-│               └── DatosDPruebaGenerales.java
+│           ├── sistema/
+│           │   └── DatosDPruebaGenerales.java
+│           ├── HealthCheckIT.java
+│           └── HealthCheckTest.java
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
