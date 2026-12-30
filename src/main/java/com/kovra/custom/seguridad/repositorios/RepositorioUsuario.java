@@ -1,9 +1,9 @@
 package com.kovra.custom.seguridad.repositorios;
 
 import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.comandos.usuarios.ComandoPersistUsuario;
 import com.kovra.custom.seguridad.entidades.SecretoDUsuario;
 import com.kovra.custom.seguridad.entidades.Usuario;
-import com.kovra.custom.utilidades.EstructuraDDatos;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -40,23 +40,23 @@ public class RepositorioUsuario implements PanacheRepository<Usuario> {
 
     /**
      * Crea y persiste un nuevo {@link Usuario} junto con su primer
-     * {@link SecretoDUsuario} (número secuencial {@code 1}) a partir del hash
-     * BCrypt previamente calculado en {@code eDatos}.
+     * {@link SecretoDUsuario} (número secuencial {@code 1}) a partir del
+     * comando normalizado y el hash BCrypt calculado previamente.
      *
-     * @param eDatos estructura de datos con el correo en minúsculas, datos
-     * personales y hash BCrypt de la contraseña
+     * @param comandoPersistUsuario comando con el correo en minúsculas y los
+     * datos personales normalizados
+     * @param passwordHash hash BCrypt de la contraseña inicial
      * @return entidad {@link Usuario} persistida
      */
-    public Usuario persistUsuario(EstructuraDDatos eDatos) {
+    public Usuario persistUsuario(ComandoPersistUsuario comandoPersistUsuario, String passwordHash) {
         Usuario usuario = new Usuario();
-        usuario.setEmailDUsuario(eDatos.getValorStringOriginal(KSeguridad.Usuarios.AtributosDEntidad.EMAILUSUAR));
-        usuario.setNombreDUsuario(eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.NOMBRUSUAR));
-        usuario.setApellido1DUsuario(eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.APEL1USUAR));
-        Object apellido2 = eDatos.getValor(KSeguridad.Usuarios.AtributosDEntidad.APEL2USUAR);
-        usuario.setApellido2DUsuario(apellido2 == null ? null : eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.APEL2USUAR));
+        usuario.setEmailDUsuario(comandoPersistUsuario.emailDUsuario());
+        usuario.setNombreDUsuario(comandoPersistUsuario.nombreDUsuario());
+        usuario.setApellido1DUsuario(comandoPersistUsuario.apellido1DUsuario());
+        usuario.setApellido2DUsuario(comandoPersistUsuario.apellido2DUsuario());
         SecretoDUsuario secreto = new SecretoDUsuario();
         secreto.setNumeroDSecreto(1);
-        secreto.setPasswordDUsuario((String) eDatos.getValor(KSeguridad.SecretosDUsuario.AtributosDEntidad.PASSWUSUAR));
+        secreto.setPasswordDUsuario(passwordHash);
         usuario.addSecretoDUsuario(secreto);
         persist(usuario);
         return usuario;

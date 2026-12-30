@@ -1,5 +1,7 @@
 package com.kovra.custom.seguridad;
 
+import com.kovra.custom.seguridad.comandos.roles.ComandoPersistRol;
+import com.kovra.custom.seguridad.comandos.usuarios.ComandoPersistUsuario;
 import com.kovra.custom.seguridad.dtos.RequestLogin;
 import com.kovra.custom.seguridad.dtos.RequestRol;
 import com.kovra.custom.seguridad.dtos.RequestUsuario;
@@ -12,7 +14,6 @@ import com.kovra.custom.seguridad.repositorios.RepositorioRefreshToken;
 import com.kovra.custom.seguridad.repositorios.RepositorioSecretoDUsuario;
 import com.kovra.custom.seguridad.repositorios.RepositorioUsuario;
 import com.kovra.custom.sistema.DatosDPruebaGenerales;
-import com.kovra.custom.utilidades.EstructuraDDatos;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -355,7 +356,7 @@ public class RecursosSeguridadTest {
         String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLGESTION, "GESTION"));
         Rol rolPersistido = DatosPruebaSeguridad.crearRolDemo(10L, DatosPruebaSeguridad.ROLNUEVO00, "ROL DE PRUEBA");
         when(this.repositorioDRoles.getRol(DatosPruebaSeguridad.ROLNUEVO00)).thenReturn(Optional.empty());
-        when(this.repositorioDRoles.persistRol(Mockito.any(EstructuraDDatos.class))).thenReturn(rolPersistido);
+        when(this.repositorioDRoles.persistRol(Mockito.any(ComandoPersistRol.class))).thenReturn(rolPersistido);
         RequestRol requestRol = new RequestRol("rolnuevo00", "Rol de prueba");
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestRol, token, "/api/seguridad/persistrol");
         validatableResponse.statusCode(201)
@@ -363,11 +364,11 @@ public class RecursosSeguridadTest {
                 .body("descripcionDRol", is("ROL DE PRUEBA"))
                 .body("id", nullValue())
                 .body("usuarios", nullValue());
-        ArgumentCaptor<EstructuraDDatos> captor = ArgumentCaptor.forClass(EstructuraDDatos.class);
+        ArgumentCaptor<ComandoPersistRol> captor = ArgumentCaptor.forClass(ComandoPersistRol.class);
         Mockito.verify(this.repositorioDRoles).persistRol(captor.capture());
-        EstructuraDDatos eDatos = captor.getValue();
-        Assertions.assertEquals(DatosPruebaSeguridad.ROLNUEVO00, eDatos.getValorString(KSeguridad.Roles.AtributosDEntidad.CODIGODROL));
-        Assertions.assertEquals("ROL DE PRUEBA", eDatos.getValorString(KSeguridad.Roles.AtributosDEntidad.DESCRIDROL));
+        ComandoPersistRol comando = captor.getValue();
+        Assertions.assertEquals(DatosPruebaSeguridad.ROLNUEVO00, comando.codigoDRol());
+        Assertions.assertEquals("ROL DE PRUEBA", comando.descripcionDRol());
     }
 
     @Test
@@ -380,7 +381,7 @@ public class RecursosSeguridadTest {
         validatableResponse.statusCode(409)
                 .body("codigoDError", is(KSeguridad.CodigosDError.SEGUR00005))
                 .body("mensajeDError", is("Ya existe un rol para el código " + DatosPruebaSeguridad.ROLNUEVO00 + "."));
-        Mockito.verify(this.repositorioDRoles, Mockito.never()).persistRol(Mockito.any(EstructuraDDatos.class));
+        Mockito.verify(this.repositorioDRoles, Mockito.never()).persistRol(Mockito.any(ComandoPersistRol.class));
     }
 
     @Test
@@ -423,7 +424,7 @@ public class RecursosSeguridadTest {
         String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLGESTION, "GESTION"));
         Usuario usuarioPersistido = DatosPruebaSeguridad.crearUsuarioNuevoDemo(DatosPruebaSeguridad.USUARNUEVO, "ANA", "LÓPEZ", "GARCÍA");
         when(this.repositorioUsuario.getUsuario(DatosPruebaSeguridad.USUARNUEVO)).thenReturn(Optional.empty());
-        when(this.repositorioUsuario.persistUsuario(Mockito.any(EstructuraDDatos.class))).thenReturn(usuarioPersistido);
+        when(this.repositorioUsuario.persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString())).thenReturn(usuarioPersistido);
         RequestUsuario requestUsuario = new RequestUsuario(DatosPruebaSeguridad.USUARNUEUP, DatosPruebaSeguridad.PASSWNUEVA, "Ana", "López", "García");
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestUsuario, token, "/api/seguridad/persistusuario");
         validatableResponse.statusCode(201)
@@ -434,14 +435,15 @@ public class RecursosSeguridadTest {
                 .body("passwordDUsuario", nullValue())
                 .body("id", nullValue())
                 .body("secretosDUsuario", nullValue());
-        ArgumentCaptor<EstructuraDDatos> captor = ArgumentCaptor.forClass(EstructuraDDatos.class);
-        Mockito.verify(this.repositorioUsuario).persistUsuario(captor.capture());
-        EstructuraDDatos eDatos = captor.getValue();
-        Assertions.assertEquals(DatosPruebaSeguridad.USUARNUEVO, eDatos.getValorStringOriginal(KSeguridad.Usuarios.AtributosDEntidad.EMAILUSUAR));
-        Assertions.assertEquals("ANA", eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.NOMBRUSUAR));
-        Assertions.assertEquals("LÓPEZ", eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.APEL1USUAR));
-        Assertions.assertEquals("GARCÍA", eDatos.getValorString(KSeguridad.Usuarios.AtributosDEntidad.APEL2USUAR));
-        String passwordHash = (String) eDatos.getValor(KSeguridad.SecretosDUsuario.AtributosDEntidad.PASSWUSUAR);
+        ArgumentCaptor<ComandoPersistUsuario> captor = ArgumentCaptor.forClass(ComandoPersistUsuario.class);
+        ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(this.repositorioUsuario).persistUsuario(captor.capture(), hashCaptor.capture());
+        ComandoPersistUsuario comando = captor.getValue();
+        Assertions.assertEquals(DatosPruebaSeguridad.USUARNUEVO, comando.emailDUsuario());
+        Assertions.assertEquals("ANA", comando.nombreDUsuario());
+        Assertions.assertEquals("LÓPEZ", comando.apellido1DUsuario());
+        Assertions.assertEquals("GARCÍA", comando.apellido2DUsuario());
+        String passwordHash = hashCaptor.getValue();
         Assertions.assertNotNull(passwordHash);
         Assertions.assertNotEquals(DatosPruebaSeguridad.PASSWNUEVA, passwordHash);
         Assertions.assertTrue(BcryptUtil.matches(DatosPruebaSeguridad.PASSWNUEVA.toCharArray(), passwordHash));
@@ -452,7 +454,7 @@ public class RecursosSeguridadTest {
         String token = obtenerTokenDemo(DatosPruebaSeguridad.crearRolDemo(1L, DatosPruebaSeguridad.ROLADMIN00, "ADMIN"));
         Usuario usuarioPersistido = DatosPruebaSeguridad.crearUsuarioNuevoDemo(DatosPruebaSeguridad.USUARNUEVO, "ANA", "LÓPEZ", null);
         when(this.repositorioUsuario.getUsuario(DatosPruebaSeguridad.USUARNUEVO)).thenReturn(Optional.empty());
-        when(this.repositorioUsuario.persistUsuario(Mockito.any(EstructuraDDatos.class))).thenReturn(usuarioPersistido);
+        when(this.repositorioUsuario.persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString())).thenReturn(usuarioPersistido);
         RequestUsuario requestUsuario = new RequestUsuario(DatosPruebaSeguridad.USUARNUEVO, DatosPruebaSeguridad.PASSWNUEVA, "Ana", "López", null);
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestUsuario, token, "/api/seguridad/persistusuario");
         validatableResponse.statusCode(201)
@@ -461,9 +463,9 @@ public class RecursosSeguridadTest {
                 .body("apellido1DUsuario", is("LÓPEZ"))
                 .body("apellido2DUsuario", nullValue())
                 .body("passwordDUsuario", nullValue());
-        ArgumentCaptor<EstructuraDDatos> captor = ArgumentCaptor.forClass(EstructuraDDatos.class);
-        Mockito.verify(this.repositorioUsuario).persistUsuario(captor.capture());
-        Assertions.assertNull(captor.getValue().getValor(KSeguridad.Usuarios.AtributosDEntidad.APEL2USUAR));
+        ArgumentCaptor<ComandoPersistUsuario> captor = ArgumentCaptor.forClass(ComandoPersistUsuario.class);
+        Mockito.verify(this.repositorioUsuario).persistUsuario(captor.capture(), Mockito.anyString());
+        Assertions.assertNull(captor.getValue().apellido2DUsuario());
     }
 
     @Test
@@ -476,7 +478,7 @@ public class RecursosSeguridadTest {
         validatableResponse.statusCode(409)
                 .body("codigoDError", is(KSeguridad.CodigosDError.SEGUR00006))
                 .body("mensajeDError", is("Ya existe un usuario para el email " + DatosPruebaSeguridad.USUARNUEVO + "."));
-        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(EstructuraDDatos.class));
+        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString());
     }
 
     @Test
@@ -485,7 +487,7 @@ public class RecursosSeguridadTest {
         RequestUsuario requestUsuario = new RequestUsuario("correo-invalido", DatosPruebaSeguridad.PASSWNUEVA, "Ana", "López", null);
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestUsuario, token, "/api/seguridad/persistusuario");
         validatableResponse.statusCode(400).body("violations", CoreMatchers.notNullValue());
-        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(EstructuraDDatos.class));
+        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString());
     }
 
     @Test
@@ -494,7 +496,7 @@ public class RecursosSeguridadTest {
         RequestUsuario requestUsuario = new RequestUsuario(DatosPruebaSeguridad.USUARNUEVO, "1234", "Ana", "López", null);
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestUsuario, token, "/api/seguridad/persistusuario");
         validatableResponse.statusCode(400).body("violations", CoreMatchers.notNullValue());
-        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(EstructuraDDatos.class));
+        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString());
     }
 
     @Test
@@ -503,7 +505,7 @@ public class RecursosSeguridadTest {
         RequestUsuario requestUsuario = new RequestUsuario("", "", "", "", null);
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestUsuario, token, "/api/seguridad/persistusuario");
         validatableResponse.statusCode(400).body("violations", CoreMatchers.notNullValue());
-        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(EstructuraDDatos.class));
+        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString());
     }
 
     @Test
@@ -512,7 +514,7 @@ public class RecursosSeguridadTest {
         RequestUsuario requestUsuario = new RequestUsuario(DatosPruebaSeguridad.USUARNUEVO, DatosPruebaSeguridad.PASSWNUEVA, "Ana", "López", null);
         ValidatableResponse validatableResponse = DatosDPruebaGenerales.generarRespuestaConToken(requestUsuario, token, "/api/seguridad/persistusuario");
         validatableResponse.statusCode(403);
-        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(EstructuraDDatos.class));
+        Mockito.verify(this.repositorioUsuario, Mockito.never()).persistUsuario(Mockito.any(ComandoPersistUsuario.class), Mockito.anyString());
     }
 
     @Test

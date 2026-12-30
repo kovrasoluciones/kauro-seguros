@@ -4,6 +4,13 @@ Servicio backend API de Kauro Seguros (`v1.0.0`) desarrollado con Java 21, Quark
 
 ## Últimos cambios
 
+### 2026-12-30 — `17-refactorreglas-tipar-genéricamente-el-motor-de-reglas-cdi-y-sustituir-estructuraddatos-por-comandos-tipados` (motor de reglas genérico y comandos tipados — #17)
+
+- **Comandos `record` inmutables y normalizados:** introducidos `ComandoPersistRol` y `ComandoPersistUsuario` en `seguridad/comandos/` con normalización con `Locale.ROOT` (email en minúsculas, textos en mayúsculas, `apellido2` blanco a `null`), validación de nulos y `toString()` redactando `passwordDUsuario=[PROTECTED]`.
+- **Motor de reglas genérico con CDI tipado:** refactorizados `ISistemaDReglas<T>`, `IReglaDSistema<T>` y `AbstractSistemaDReglas<T>` para inyectar reglas tipadas directamente (`List<IReglaDSistema<T>>`) sin `Instance.select` ni raw types; migrados `SistemaDReglasPersistRol`, `SistemaDReglasPersistUsuario`, `ReglaExistenciaRol`, `ReglaExistenciaUsuario`, `GestorDSeguridad`, `ServicioDSeguridad`, `RepositorioDRoles` y `RepositorioUsuario` (pasando `passwordHash` como parámetro separado).
+- **Retirada de `EstructuraDDatos`:** eliminada `utilidades/EstructuraDDatos.java` al quedar sin usos activos, reduciendo casts manuales y riesgo de confusión entre `getValorString` y `getValorStringOriginal`.
+- **Pruebas:** actualizada `RecursosSeguridadTest` (`ArgumentCaptor` de comandos y `passwordHash`) y añadidas pruebas unitarias `ComandosSeguridadTest` y `AbstractSistemaDReglasTest`.
+
 ### 2026-12-29 — `9-featsistema-configurar-logging-de-la-aplicación-con-rotación-de-ficheros-e-id-de-correlación` (logging centralizado, rotación e ID de correlación — #9)
 
 - **Logging centralizado y rotación:** configurados en `application.properties` consola y fichero con rotación por tamaño (`20M`, `10` copias; `50M` / `15` en `%prod`) y fecha (`.yyyy-MM-dd`), formato con `correlationId` del MDC (`[cid=%X{correlationId}]`) y niveles por perfil sobrescribibles con `KAURO_LOG_LEVEL` y `KAURO_LOG_APP_LEVEL` para toda la jerarquía `com.kovra.custom`.
@@ -185,6 +192,11 @@ kauro-seguros/
 │   │   │   └── Dockerfile.native-micro
 │   │   ├── java/com/kovra/custom/
 │   │   │   ├── seguridad/
+│   │   │   │   ├── comandos/
+│   │   │   │   │   ├── roles/
+│   │   │   │   │   │   └── ComandoPersistRol.java
+│   │   │   │   │   └── usuarios/
+│   │   │   │   │       └── ComandoPersistUsuario.java
 │   │   │   │   ├── dtos/
 │   │   │   │   │   ├── RequestLogin.java
 │   │   │   │   │   ├── RequestRol.java
@@ -230,15 +242,13 @@ kauro-seguros/
 │   │   │   │   ├── logs/
 │   │   │   │   │   └── CorrelationIdFilter.java
 │   │   │   │   └── KSistema.java
-│   │   │   ├── sistemasdreglas/
-│   │   │   │   ├── qualifiers/
-│   │   │   │   │   ├── ReglasDSistema.java
-│   │   │   │   │   └── SistemasDReglas.java
-│   │   │   │   ├── AbstractSistemaDReglas.java
-│   │   │   │   ├── IReglaDSistema.java
-│   │   │   │   └── ISistemaDReglas.java
-│   │   │   └── utilidades/
-│   │   │       └── EstructuraDDatos.java
+│   │   │   └── sistemasdreglas/
+│   │   │       ├── qualifiers/
+│   │   │       │   ├── ReglasDSistema.java
+│   │   │       │   └── SistemasDReglas.java
+│   │   │       ├── AbstractSistemaDReglas.java
+│   │   │       ├── IReglaDSistema.java
+│   │   │       └── ISistemaDReglas.java
 │   │   └── resources/
 │   │       ├── META-INF/
 │   │       │   └── DEFDQUERYS.xml
@@ -246,12 +256,16 @@ kauro-seguros/
 │   └── test/
 │       └── java/com/kovra/custom/
 │           ├── seguridad/
+│           │   ├── comandos/
+│           │   │   └── ComandosSeguridadTest.java
 │           │   ├── DatosPruebaSeguridad.java
 │           │   └── RecursosSeguridadTest.java
 │           ├── sistema/
 │           │   ├── logs/
 │           │   │   └── CorrelationIdFilterTest.java
 │           │   └── DatosDPruebaGenerales.java
+│           ├── sistemasdreglas/
+│           │   └── AbstractSistemaDReglasTest.java
 │           ├── HealthCheckIT.java
 │           └── HealthCheckTest.java
 ├── .dockerignore

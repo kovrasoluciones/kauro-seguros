@@ -1,8 +1,8 @@
 package com.kovra.custom.seguridad.repositorios;
 
 import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.comandos.roles.ComandoPersistRol;
 import com.kovra.custom.seguridad.entidades.Rol;
-import com.kovra.custom.utilidades.EstructuraDDatos;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -39,16 +39,16 @@ public class RepositorioDRoles implements PanacheRepository<Rol> {
     }
 
     /**
-     * Crea y persiste un nuevo {@link Rol} a partir de los datos contenidos en
-     * {@code eDatos}.
+     * Crea y persiste un nuevo {@link Rol} a partir del comando normalizado
+     * recibido.
      *
-     * @param eDatos estructura de datos con el código y la descripción del rol
+     * @param comandoPersistRol comando con el código y la descripción del rol
      * @return entidad {@link Rol} persistida
      */
-    public Rol persistRol(EstructuraDDatos eDatos) {
+    public Rol persistRol(ComandoPersistRol comandoPersistRol) {
         Rol rol = new Rol();
-        rol.setCodigoDRol(eDatos.getValorString(KSeguridad.Roles.AtributosDEntidad.CODIGODROL));
-        rol.setDescripcionDRol(eDatos.getValorString(KSeguridad.Roles.AtributosDEntidad.DESCRIDROL));
+        rol.setCodigoDRol(comandoPersistRol.codigoDRol());
+        rol.setDescripcionDRol(comandoPersistRol.descripcionDRol());
         persist(rol);
         return rol;
     }
