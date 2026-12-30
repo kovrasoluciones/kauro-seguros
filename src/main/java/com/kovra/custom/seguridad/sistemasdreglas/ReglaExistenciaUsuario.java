@@ -1,12 +1,12 @@
 package com.kovra.custom.seguridad.sistemasdreglas;
 
 import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.comandos.usuarios.ComandoPersistUsuario;
 import com.kovra.custom.seguridad.entidades.Usuario;
 import com.kovra.custom.seguridad.repositorios.RepositorioUsuario;
 import com.kovra.custom.sistema.dtos.ResponseError;
 import com.kovra.custom.sistemasdreglas.IReglaDSistema;
 import com.kovra.custom.sistemasdreglas.qualifiers.ReglasDSistema;
-import com.kovra.custom.utilidades.EstructuraDDatos;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
@@ -21,7 +21,7 @@ import java.util.Optional;
  */
 @ApplicationScoped
 @ReglasDSistema(KSeguridad.ReglasDSistema.RUSUAR0000)
-public class ReglaExistenciaUsuario implements IReglaDSistema {
+public class ReglaExistenciaUsuario implements IReglaDSistema<ComandoPersistUsuario> {
 
     @Inject
     RepositorioUsuario repositorioUsuario;
@@ -31,13 +31,13 @@ public class ReglaExistenciaUsuario implements IReglaDSistema {
      * devuelve {@code 409 Conflict} con
      * {@value KSeguridad.CodigosDError#SEGUR00006} en caso afirmativo.
      *
-     * @param eDatos estructura de datos con el correo electrónico en minúsculas
+     * @param comando comando normalizado con el correo electrónico en minúsculas
      * @return {@code 200 OK} si el usuario no existe, o {@code 409 Conflict} si
      * ya está registrado
      */
     @Override
-    public Response validar(EstructuraDDatos eDatos) {
-        String emailDUsuario = eDatos.getValorStringOriginal(KSeguridad.Usuarios.AtributosDEntidad.EMAILUSUAR);
+    public Response validar(ComandoPersistUsuario comando) {
+        String emailDUsuario = comando.emailDUsuario();
         Optional<Usuario> usuarioOptional = this.repositorioUsuario.getUsuario(emailDUsuario);
         if (usuarioOptional.isPresent()) {
             ResponseError responseError = new ResponseError(KSeguridad.CodigosDError.SEGUR00006, "Ya existe un usuario para el email " + emailDUsuario + ".");

@@ -1,6 +1,7 @@
 package com.kovra.custom.seguridad.servicios;
 
-import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.comandos.roles.ComandoPersistRol;
+import com.kovra.custom.seguridad.comandos.usuarios.ComandoPersistUsuario;
 import com.kovra.custom.seguridad.dtos.ResponseRol;
 import com.kovra.custom.seguridad.dtos.ResponseUsuario;
 import com.kovra.custom.seguridad.entidades.Rol;
@@ -9,7 +10,6 @@ import com.kovra.custom.seguridad.repositorios.RepositorioDRoles;
 import com.kovra.custom.seguridad.repositorios.RepositorioUsuario;
 import com.kovra.custom.sistema.KSistema;
 import com.kovra.custom.sistema.dtos.ResponseError;
-import com.kovra.custom.utilidades.EstructuraDDatos;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -39,15 +39,15 @@ public class ServicioDSeguridad {
      * caracteres en memoria), persiste el nuevo usuario junto con su primer
      * secreto y devuelve sus datos públicos.
      *
-     * @param eDatos estructura de datos con los campos normalizados del usuario
-     * y su contraseña inicial en texto plano
+     * @param comandoPersistUsuario comando normalizado con los datos del nuevo
+     * usuario y su contraseña inicial
      * @return respuesta HTTP {@code 201 Created} con {@link ResponseUsuario},
      * o {@code 500 Internal Server Error} si ocurre un error de persistencia
      */
     @Transactional
-    public Response persistUsuario(EstructuraDDatos eDatos) {
+    public Response persistUsuario(ComandoPersistUsuario comandoPersistUsuario) {
         try {
-            String passwordPlano = (String) eDatos.getValor(KSeguridad.SecretosDUsuario.AtributosDEntidad.PASSWUSUAR);
+            String passwordPlano = comandoPersistUsuario.passwordDUsuario();
             char[] passwordChars = passwordPlano.toCharArray();
             String passwordHash;
             try {
@@ -55,8 +55,7 @@ public class ServicioDSeguridad {
             } finally {
                 Arrays.fill(passwordChars, '\0');
             }
-            eDatos.addValor(KSeguridad.SecretosDUsuario.AtributosDEntidad.PASSWUSUAR, passwordHash);
-            Usuario usuario = this.repositorioDUsuarios.persistUsuario(eDatos);
+            Usuario usuario = this.repositorioDUsuarios.persistUsuario(comandoPersistUsuario, passwordHash);
             ResponseUsuario responseUsuario = new ResponseUsuario(usuario.getEmailDUsuario(), usuario.getNombreDUsuario(), usuario.getApellido1DUsuario(), usuario.getApellido2DUsuario());
             return Response.status(Response.Status.CREATED).entity(responseUsuario).build();
         } catch (PersistenceException ex) {
@@ -66,16 +65,17 @@ public class ServicioDSeguridad {
     }
 
     /**
-     * Persiste un nuevo rol a partir de los datos normalizados recibidos.
+     * Persiste un nuevo rol a partir del comando normalizado recibido.
      *
-     * @param eDatos estructura de datos con el código y la descripción del rol
+     * @param comandoPersistRol comando normalizado con el código y la
+     * descripción del rol
      * @return respuesta HTTP {@code 201 Created} con {@link ResponseRol}, o
      * {@code 500 Internal Server Error} si ocurre un error de persistencia
      */
     @Transactional
-    public Response persistRol(EstructuraDDatos eDatos) {
+    public Response persistRol(ComandoPersistRol comandoPersistRol) {
         try {
-            Rol rol = this.repositorioDRoles.persistRol(eDatos);
+            Rol rol = this.repositorioDRoles.persistRol(comandoPersistRol);
             ResponseRol responseRol = new ResponseRol(rol.getCodigoDRol(), rol.getDescripcionDRol());
             return Response.status(Response.Status.CREATED).entity(responseRol).build();
         } catch (PersistenceException ex) {

@@ -1,10 +1,13 @@
 package com.kovra.custom.seguridad.sistemasdreglas;
 
 import com.kovra.custom.seguridad.KSeguridad;
+import com.kovra.custom.seguridad.comandos.roles.ComandoPersistRol;
 import com.kovra.custom.sistemasdreglas.AbstractSistemaDReglas;
+import com.kovra.custom.sistemasdreglas.IReglaDSistema;
+import com.kovra.custom.sistemasdreglas.qualifiers.ReglasDSistema;
 import com.kovra.custom.sistemasdreglas.qualifiers.SistemasDReglas;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
+import jakarta.inject.Inject;
 import java.util.List;
 
 /**
@@ -16,16 +19,18 @@ import java.util.List;
  */
 @ApplicationScoped
 @SistemasDReglas(KSeguridad.SistemasDReglas.SRPERSIROL)
-public class SistemaDReglasPersistRol extends AbstractSistemaDReglas {
+public class SistemaDReglasPersistRol extends AbstractSistemaDReglas<ComandoPersistRol> {
+
+    @Inject
+    @ReglasDSistema(KSeguridad.ReglasDSistema.RENROL0000)
+    IReglaDSistema<ComandoPersistRol> reglaExistenciaRol;
 
     /**
      * {@inheritDoc}
      */
     @Override
-    protected List<String> obtenerReglasValidacion() {
-        List<String> lista = new ArrayList<>();
-        lista.add(KSeguridad.ReglasDSistema.RENROL0000);
-        return lista;
+    protected List<IReglaDSistema<ComandoPersistRol>> obtenerReglasValidacion() {
+        return List.of(this.reglaExistenciaRol);
     }
 
 }
